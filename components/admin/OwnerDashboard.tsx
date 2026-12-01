@@ -47,6 +47,14 @@ type QuoteRequest = {
 
 type ProductDraft = CatalogProduct & { _new?: boolean };
 type Tab = "requests" | "catalog" | "content" | "pages";
+type EmailConfiguration = {
+  ready: boolean;
+  apiKeyConfigured: boolean;
+  fromConfigured: boolean;
+  ownerEmailConfigured: boolean;
+  ownerEmail: string;
+  issues: string[];
+};
 const statusNames: Record<string, string> = {
   new: "Nouvelle",
   reviewing: "À étudier",
@@ -83,6 +91,8 @@ export function OwnerDashboard() {
   const [packContentsText, setPackContentsText] = useState("");
   const [displayPricesPublicly, setDisplayPricesPublicly] = useState(false);
   const [homeDraft, setHomeDraft] = useState(homeContent);
+  const [emailConfiguration, setEmailConfiguration] = useState<EmailConfiguration | null>(null);
+  const [testingEmail, setTestingEmail] = useState(false);
 
   const loadRequests = useCallback(async () => {
     const params = new URLSearchParams();
@@ -117,6 +127,10 @@ export function OwnerDashboard() {
         await fetch("/api/admin/settings", { cache: "no-store" }),
       );
       setDisplayPricesPublicly(settings.display_prices_publicly);
+      const email = await responseJson<{ configuration: EmailConfiguration }>(
+        await fetch("/api/admin/email", { cache: "no-store" }),
+      );
+      setEmailConfiguration(email.configuration);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Les données n’ont pas pu être chargées.");
     } finally {
@@ -322,6 +336,23 @@ export function OwnerDashboard() {
     }
   }
 
+  async function testEmail() {
+    if (!window.confirm("Envoyer un véritable e-mail de test au destinataire propriétaire configuré ?")) return;
+    setTestingEmail(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await responseJson<{ accepted: boolean; providerMessageId: string; note: string }>(
+        await fetch("/api/admin/email", { method: "POST" }),
+      );
+      setMessage(`${result.note} Identifiant fournisseur : ${result.providerMessageId}`);
+    } catch (testError) {
+      setError(testError instanceof Error ? testError.message : "Le test e-mail a échoué.");
+    } finally {
+      setTestingEmail(false);
+    }
+  }
+
   async function logout() {
     const supabase = createSupabaseBrowserClient();
     if (supabase) {
@@ -352,6 +383,18 @@ export function OwnerDashboard() {
       </div>
       {message && <p className="admin-message" role="status">{message}</p>}
       {error && <p className="quote-error" role="alert">{error}</p>}
+      {emailConfiguration && (
+        <section className={`admin-email-configuration${emailConfiguration.ready ? " is-ready" : ""}`} aria-label="Configuration e-mail">
+          <div>
+            <strong>{emailConfiguration.ready ? "Notifications e-mail prêtes" : "Configuration e-mail incomplète"}</strong>
+            <span>Destinataire : {emailConfiguration.ownerEmail}</span>
+            {emailConfiguration.issues.map((issue) => <small key={issue}>{issue}</small>)}
+          </div>
+          <button className="button" disabled={!emailConfiguration.ready || testingEmail} onClick={() => void testEmail()} type="button">
+            {testingEmail ? "Test en cours…" : "Envoyer un test réel"}
+          </button>
+        </section>
+      )}
       {loading ? <p role="status">Chargement des données…</p> : tab === "requests" ? (
         <div className="admin-layout">
           <section className="admin-list" aria-label="Demandes reçues">

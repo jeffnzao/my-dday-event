@@ -12,6 +12,8 @@
     "catalog:generate-migration": "node scripts/generate-catalog-migration.cjs",
     "catalog:generate-report": "node scripts/generate-catalog-report.cjs",
     "collections:seed-covers": "node scripts/seed-collection-covers.cjs",
+    "products:sync-generated-images": "node scripts/sync-generated-product-images.cjs",
+    "products:generate-image-report": "node scripts/generate-product-image-report.cjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

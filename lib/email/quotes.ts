@@ -26,7 +26,7 @@ export type QuoteEmailPayload = {
 type NotificationStatus = "sent" | "not_configured" | "failed" | "partial";
 type RecipientType = "owner" | "customer";
 
-const DEFAULT_OWNER_EMAIL = "adakou.teko.abc@gmail.com";
+export const DEFAULT_OWNER_EMAIL = "myddayevent@gmail.com";
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (character) => ({
@@ -99,7 +99,10 @@ export async function sendQuoteNotifications(
 ): Promise<NotificationStatus> {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM_EMAIL;
-  const ownerEmail = process.env.DDAY_EVENT_OWNER_EMAIL || DEFAULT_OWNER_EMAIL;
+  const configuredOwnerEmail = process.env.DDAY_EVENT_OWNER_EMAIL?.trim() || "";
+  const ownerEmail = configuredOwnerEmail.toLowerCase() === DEFAULT_OWNER_EMAIL
+    ? configuredOwnerEmail
+    : DEFAULT_OWNER_EMAIL;
   const notifications: Array<{
     recipientType: RecipientType;
     to: string;
@@ -120,7 +123,11 @@ export async function sendQuoteNotifications(
     },
   ];
 
-  const configured = Boolean(apiKey && from);
+  const configured = Boolean(
+    apiKey &&
+    from &&
+    configuredOwnerEmail.toLowerCase() === DEFAULT_OWNER_EMAIL,
+  );
   const results = await Promise.all(notifications.map(async (notification) => {
     const { data: existing } = await adminClient
       .from("request_email_notifications")
@@ -135,7 +142,7 @@ export async function sendQuoteNotifications(
         recipient_type: notification.recipientType,
         recipient_email: notification.to,
         status: "failed",
-        last_error: "Configuration e-mail incomplète.",
+        last_error: "Configuration e-mail incomplète ou destinataire propriétaire invalide.",
         last_attempt_at: new Date().toISOString(),
       }, { onConflict: "request_id,recipient_type" });
       return false;
@@ -161,7 +168,11 @@ export async function sendQuoteNotifications(
       });
       if (response.ok) {
         const body = await response.json() as { id?: string };
-        messageId = body.id ?? null;
+        if (typeof body.id === "string" && body.id.trim()) {
+          messageId = body.id;
+        } else {
+          errorMessage = "Resend a répondu sans identifiant d’envoi ; aucun accusé d’acceptation n’est disponible.";
+        }
       } else {
         errorMessage = `Le fournisseur e-mail a refusé l’envoi (HTTP ${response.status}).`;
       }
@@ -169,7 +180,7 @@ export async function sendQuoteNotifications(
       errorMessage = error instanceof Error ? error.message : "Erreur inconnue du fournisseur e-mail.";
     }
 
-    const sent = errorMessage === null;
+    const sent = errorMessage === null && Boolean(messageId);
     const { error: updateError } = await adminClient
       .from("request_email_notifications")
       .upsert({

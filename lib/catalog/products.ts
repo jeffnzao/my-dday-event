@@ -429,6 +429,84 @@ const generatedIllustrations: Record<string, { src: string; alt: string }> = {
   },
 };
 
+const generatedCommercialProductIds = new Set([
+  "chevalet-dore",
+  "rideau-blanc-3m",
+  "rideaux-lumineux-blancs-3m",
+  "structure-rideau",
+  "arche-cathedrale-240",
+  "socle-transparent",
+  "nappe-ronde-blanche-280",
+  "nappe-rectangulaire-400",
+  "nappe-ronde-elegante-marie",
+  "chemin-mousseline-rose-peche",
+  "chemin-mousseline-vert-sauge",
+  "chemin-mousseline-bleu-roi",
+  "chemin-satin-rouge",
+  "chemin-gaze-coton",
+  "serviette-tissu-blanche",
+  "serviette-tissu-vert-sauge",
+  "rond-serviette-dore",
+  "centre-table-haut-transparent-60",
+  "vase-trompette-50",
+  "chandelier-transparent-86",
+  "chandelier-dore-50",
+  "bougeoir-transparent-tailles",
+  "soliflore",
+  "soliflore-fleurs-artificielles",
+  "vase-boheme-elance",
+  "photophore-verre",
+  "porte-bougie-suspendre",
+  "composition-centre-table-ete",
+  "composition-centre-table-hiver",
+  "composition-centre-table-printemps",
+  "composition-centre-table-automne",
+  "numero-table-moderne",
+  "miroir-centre-table-plexiglas-50",
+  "housse-chaise",
+  "noeud-voilage",
+  "decor-floral-chaise",
+  "trio-arches-cathedrale",
+  "trio-panneaux-luxe-blanc",
+  "duo-panneaux-blancs-ouverts",
+  "trio-arches-nuptiales-blanches",
+  "mur-fleurs",
+  "colonnes-boules-fleurs-vives-55",
+  "colonnes-boules-fleurs-rouges-blanches-35",
+  "colonnes-boules-rose-champagne-45",
+  "supports-chandeliers-cristal-100",
+  "lustre",
+  "chandelier-cristal-dore-structure",
+  "deux-chandeliers-cristal-dore-structure",
+  "grand-chandelier-oriental",
+  "deux-grands-chandeliers-orientaux",
+  "chandelier-dore-120",
+  "deux-chandeliers-dores-120",
+  "neon-better-together",
+  "podium-lumineux-fleuri",
+  "moquette-blanche-3m",
+  "tables-basses-gigognes",
+  "chemin-floral-blanc-2m",
+  "chemin-floral-rouge-2m",
+  "chemin-floral-nature-2m",
+  "chemin-floral-blanc-1m",
+  "chemin-floral-rouge-1m",
+  "chemin-floral-rose-1m",
+  "chemin-floral-nature-1m",
+  "bougie-conique-blanche",
+  "voilage-arche-ovale-2m",
+  "voilage-arche-ronde-blanc",
+  "panneaux-dores-pack-4",
+  "presentoirs-cylindriques-blancs-pack-5",
+  "presentoirs-cylindriques-blancs-triple",
+  "presentoirs-cylindriques-blancs-double",
+  "presentoir-cylindrique-blanc-75",
+  "neon-happy-birthday",
+  "cubes-blancs-grands-pack-5",
+  "cubes-blancs-grands-pack-10",
+  "distributeur-boisson-2l",
+]);
+
 function toProduct(input: ProductInput, category: string, displayOrder: number): CatalogProduct {
   const variants = (input.variants ?? []).map((variant) => ({
     ...variant,
@@ -436,13 +514,22 @@ function toProduct(input: ProductInput, category: string, displayOrder: number):
   }));
   const generatedIllustration = generatedIllustrations[input.id];
   const catalogPhoto = catalogPhotoMapping[input.id];
+  const generatedCommercialPhoto = generatedCommercialProductIds.has(input.id)
+    ? `/images/products/generated/${input.id}.webp`
+    : null;
   const photoGallery = catalogPhoto
     ? catalogPhoto.gallery.map((src) => ({
         src,
         alt: `Photographie de ${input.name}`,
         isPlaceholder: false,
       }))
-    : [];
+    : generatedCommercialPhoto
+      ? [{
+          src: generatedCommercialPhoto,
+          alt: `Illustration commerciale indicative de ${input.name}`,
+          isPlaceholder: false,
+        }]
+      : [];
   return {
     id: input.id,
     slug: input.id,
@@ -466,6 +553,12 @@ function toProduct(input: ProductInput, category: string, displayOrder: number):
       ? {
           src: catalogPhoto.src,
           alt: `Photographie de ${input.name}`,
+          isPlaceholder: false,
+        }
+      : generatedCommercialPhoto
+      ? {
+          src: generatedCommercialPhoto,
+          alt: `Illustration commerciale indicative de ${input.name}`,
           isPlaceholder: false,
         }
       : generatedIllustration

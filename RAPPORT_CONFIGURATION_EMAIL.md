@@ -2,7 +2,7 @@
 
 ## Destinataire
 
-- Destinataire propriétaire : `adakou.teko.abc@gmail.com`.
+- Destinataire propriétaire : `myddayevent@gmail.com`.
 - Valeur par défaut définie côté serveur dans le service d’e-mail.
 - La variable `DDAY_EVENT_OWNER_EMAIL` permet de remplacer ce destinataire sans modifier le code.
 

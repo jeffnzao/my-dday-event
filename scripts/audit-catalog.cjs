@@ -69,7 +69,15 @@ assert.equal(catalogProducts.length, 137, "Toutes les références du catalogue 
 assert.equal(new Set(catalogCategories.map((category) => category.id)).size, catalogCategories.length);
 assert.equal(new Set(catalogProducts.map((product) => product.id)).size, catalogProducts.length);
 const photographedProducts = catalogProducts.filter((product) => !product.image.isPlaceholder);
-assert.equal(photographedProducts.length, 62, "Les 62 photos fiables extraites doivent être associées à 62 références.");
+const realPhotographedProducts = catalogProducts.filter(
+  (product) => product.image.src.includes("/products/catalogue/"),
+);
+const generatedProductImages = catalogProducts.filter(
+  (product) => product.image.src.includes("/products/generated/"),
+);
+assert.equal(realPhotographedProducts.length, 62, "Les 62 photos fiables extraites doivent rester intactes.");
+assert.equal(generatedProductImages.length, 75, "Les 75 références sans photo fiable doivent recevoir une illustration commerciale distincte.");
+assert.equal(photographedProducts.length, 137, "Chaque référence doit disposer d’un visuel commercial.");
 assert.deepEqual(
   new Set(catalogProducts.map((product) => product.category)),
   new Set(expectedCounts.keys()),
@@ -94,8 +102,8 @@ for (const product of catalogProducts) {
     fs.existsSync(path.join(root, "public", ...product.image.src.slice(1).split("/"))),
     `Le fichier image doit exister : ${product.id} (${product.image.src})`,
   );
-  if (product.image.src.includes("illustration-")) {
-    assert.match(product.image.alt, /Illustration générée/);
+  if (product.image.src.includes("/products/generated/")) {
+    assert.match(product.image.alt, /Illustration commerciale indicative/);
   }
   assert.equal(product.displayPrice, null, `Un prix ne doit pas être affiché avant confirmation : ${product.id}`);
   assert.equal(product.pricingStatus, "to_confirm", `Le statut tarifaire doit rester à confirmer : ${product.id}`);
@@ -216,5 +224,5 @@ for (const product of catalogProducts) {
 }
 
 console.log(
-  `Catalogue vérifié : ${catalogProducts.length} références, ${photographedProducts.length} photographies intégrées, ${catalogCategories.length} catégories, ${totalVariants} variantes structurées, ${seasonalCompositions.reduce((total, product) => total + product.variants.length, 0)} variantes tarifées par saison et taille.`,
+  `Catalogue vérifié : ${catalogProducts.length} références, ${realPhotographedProducts.length} photographies réelles intactes, ${generatedProductImages.length} illustrations commerciales intégrées, ${catalogCategories.length} catégories, ${totalVariants} variantes structurées, ${seasonalCompositions.reduce((total, product) => total + product.variants.length, 0)} variantes tarifées par saison et taille.`,
 );
