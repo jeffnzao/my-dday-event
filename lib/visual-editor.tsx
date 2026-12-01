@@ -2,10 +2,13 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { homeContent } from "@/lib/data";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { ownerAccessFromSession, type OwnerAccessState } from "@/lib/owner-access";
 
 export type HomeContent = typeof homeContent;
 
 type VisualEditorContextValue = {
+  access: OwnerAccessState;
   owner: boolean;
   editing: boolean;
   preview: boolean;
@@ -20,6 +23,7 @@ type VisualEditorContextValue = {
   saveDraft: () => Promise<boolean>;
   publish: () => Promise<boolean>;
   cancel: () => Promise<void>;
+  clearOwnerAccess: () => void;
 };
 
 const VisualEditorContext = createContext<VisualEditorContextValue | null>(null);
@@ -37,32 +41,69 @@ function isHomeContent(value: unknown): value is HomeContent {
 }
 
 export function VisualEditorProvider({ children }: { children: ReactNode }) {
-  const [owner, setOwner] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [preview, setPreview] = useState(false);
+  const [access, setAccess] = useState<OwnerAccessState>("loading");
+  const [editingState, setEditingState] = useState(false);
+  const [previewState, setPreviewState] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [homeDraft, setHomeDraft] = useState<HomeContent>(homeContent);
+  const owner = access === "owner";
+  const editing = owner && editingState;
+  const preview = owner && previewState;
 
   useEffect(() => {
     let active = true;
-    fetch("/api/admin/session", { cache: "no-store" })
-      .then((response) => {
-        if (active) setOwner(response.ok);
-      })
-      .catch(() => {
-        if (active) setOwner(false);
-      });
+    let verification = 0;
+    const verifyAccess = async () => {
+      const currentVerification = ++verification;
+      if (active) setAccess("loading");
+      try {
+        const response = await fetch("/api/admin/session", { cache: "no-store" });
+        const payload: unknown = await response.json();
+        if (active && currentVerification === verification) {
+          setAccess(ownerAccessFromSession(response.status, payload));
+        }
+      } catch {
+        if (active && currentVerification === verification) setAccess("unauthenticated");
+      }
+    };
+    void verifyAccess();
+    const browserClient = createSupabaseBrowserClient();
+    const { data: authListener } = browserClient?.auth.onAuthStateChange((event) => {
+      if (!active) return;
+      if (event === "SIGNED_OUT") {
+        verification += 1;
+        setAccess("unauthenticated");
+        setEditingState(false);
+        setPreviewState(false);
+        setDirty(false);
+        return;
+      }
+      void verifyAccess();
+    }) ?? { data: null };
+    const onFocus = () => { void verifyAccess(); };
+    window.addEventListener("focus", onFocus);
     fetch("/api/site-content", { cache: "no-store" })
       .then(async (response) => {
         const result = await response.json();
         if (response.ok && isHomeContent(result.homeContent) && active) setHomeDraft(result.homeContent);
       })
       .catch(() => undefined);
-    return () => { active = false; };
+    return () => {
+      active = false;
+      authListener?.subscription.unsubscribe();
+      window.removeEventListener("focus", onFocus);
+    };
   }, []);
+
+  useEffect(() => {
+    if (owner) return;
+    setEditingState(false);
+    setPreviewState(false);
+    setDirty(false);
+  }, [owner]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -74,6 +115,7 @@ export function VisualEditorProvider({ children }: { children: ReactNode }) {
   }, [dirty]);
 
   const setHomeField = useCallback((field: keyof HomeContent, value: string | string[], index?: number) => {
+    if (!owner || !editing) return;
     setHomeDraft((current) => {
       if (field === "introduction" && typeof value === "string" && typeof index === "number") {
         return { ...current, introduction: current.introduction.map((item, itemIndex) => itemIndex === index ? value : item) };
@@ -82,7 +124,7 @@ export function VisualEditorProvider({ children }: { children: ReactNode }) {
     });
     setDirty(true);
     setMessage(null);
-  }, []);
+  }, [editing, owner]);
 
   const saveDraft = useCallback(async () => {
     if (!owner) return false;
@@ -131,6 +173,7 @@ export function VisualEditorProvider({ children }: { children: ReactNode }) {
   }, [homeDraft, owner]);
 
   const cancel = useCallback(async () => {
+    if (!owner) return;
     if (dirty && !window.confirm("Annuler toutes les modifications non enregistrées ?")) return;
     try {
       const response = await fetch("/api/admin/content", { cache: "no-store" });
@@ -141,9 +184,27 @@ export function VisualEditorProvider({ children }: { children: ReactNode }) {
       setHomeDraft(homeContent);
     }
     setDirty(false);
-  }, [dirty]);
+  }, [dirty, owner]);
+
+  const setEditing = useCallback((value: boolean) => {
+    if (!owner) return;
+    setEditingState(value);
+  }, [owner]);
+
+  const setPreview = useCallback((value: boolean) => {
+    if (!owner) return;
+    setPreviewState(value);
+  }, [owner]);
+
+  const clearOwnerAccess = useCallback(() => {
+    setAccess("unauthenticated");
+    setEditingState(false);
+    setPreviewState(false);
+    setDirty(false);
+  }, []);
 
   const value = useMemo(() => ({
+    access,
     owner,
     editing,
     preview,
@@ -158,7 +219,8 @@ export function VisualEditorProvider({ children }: { children: ReactNode }) {
     saveDraft,
     publish,
     cancel,
-  }), [owner, editing, preview, dirty, saving, error, message, homeDraft, setHomeField, saveDraft, publish, cancel]);
+    clearOwnerAccess,
+  }), [access, owner, editing, preview, dirty, saving, error, message, homeDraft, setEditing, setPreview, setHomeField, saveDraft, publish, cancel, clearOwnerAccess]);
 
   return <VisualEditorContext.Provider value={value}>{children}</VisualEditorContext.Provider>;
 }

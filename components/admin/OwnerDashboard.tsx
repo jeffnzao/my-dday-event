@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArrowRight, LogOut, Plus, RefreshCw, Save } from "lucide-react";
+import { ArrowRight, LockKeyhole, LogOut, Plus, RefreshCw, Save } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { catalogCategories } from "@/lib/catalog/categories";
 import type { CatalogProduct, CatalogVariant } from "@/lib/catalog/types";
@@ -10,6 +10,7 @@ import { homeContent } from "@/lib/data";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { OwnerPagesManager } from "@/components/admin/OwnerPagesManager";
 import { OwnerImageManager } from "@/components/admin/OwnerImageManager";
+import { useVisualEditor } from "@/lib/visual-editor";
 
 type RequestItem = {
   product_name: string;
@@ -70,8 +71,30 @@ async function responseJson<T>(response: Response): Promise<T> {
   return body as T;
 }
 
+export function OwnerDashboardGate() {
+  const router = useRouter();
+  const { access } = useVisualEditor();
+
+  useEffect(() => {
+    if (access === "unauthenticated") router.replace("/espace-proprietaire/connexion");
+  }, [access, router]);
+
+  if (access !== "owner") {
+    return (
+      <section className="owner-placeholder" role="status">
+        <div className="owner-icon"><LockKeyhole size={23} aria-hidden="true" /></div>
+        <span className="eyebrow">MY DDAY EVENT · Gestion sécurisée</span>
+        <h1>Vérification de la session propriétaire…</h1>
+        <p>Aucun outil d’administration n’est chargé pendant ce contrôle.</p>
+      </section>
+    );
+  }
+  return <OwnerDashboard />;
+}
+
 export function OwnerDashboard() {
   const router = useRouter();
+  const { clearOwnerAccess } = useVisualEditor();
   const [tab, setTab] = useState<Tab>("requests");
   const [requests, setRequests] = useState<QuoteRequest[]>([]);
   const [products, setProducts] = useState<CatalogProduct[]>([]);
@@ -362,6 +385,7 @@ export function OwnerDashboard() {
         return;
       }
     }
+    clearOwnerAccess();
     router.replace("/espace-proprietaire/connexion");
     router.refresh();
   }

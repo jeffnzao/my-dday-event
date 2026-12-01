@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LockKeyhole } from "lucide-react";
-import { OwnerDashboard } from "@/components/admin/OwnerDashboard";
+import { OwnerDashboardGate } from "@/components/admin/OwnerDashboard";
 import { getOwnerSession } from "@/lib/supabase/owner";
 
 export const metadata: Metadata = { title: "Espace propriétaire" };
@@ -55,5 +55,5 @@ export default async function Page() {
       </section>
     );
   }
-  return <OwnerDashboard />;
+  return <OwnerDashboardGate />;
 }

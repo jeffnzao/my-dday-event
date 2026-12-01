@@ -1,14 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, LogOut, MonitorCog, Save } from "lucide-react";
 import { useVisualEditor } from "@/lib/visual-editor";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 export function OwnerVisualToolbar() {
+  const { access } = useVisualEditor();
+  if (access !== "owner") return null;
+  return <OwnerVisualToolbarPanel />;
+}
+
+function OwnerVisualToolbarPanel() {
   const router = useRouter();
-  const { owner, editing, preview, dirty, saving, error, message, setEditing, setPreview, saveDraft, publish, cancel } = useVisualEditor();
+  const { editing, preview, dirty, saving, error, message, setEditing, setPreview, saveDraft, publish, cancel, clearOwnerAccess } = useVisualEditor();
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const [mediaOpen, setMediaOpen] = useState(false);
   const [media, setMedia] = useState<Array<{ id: string; title: string; alt_text: string; src: string; usage_count?: number }>>([]);
@@ -18,12 +24,6 @@ export function OwnerVisualToolbar() {
   const [mediaAlt, setMediaAlt] = useState("");
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [mediaSearch, setMediaSearch] = useState("");
-
-  useEffect(() => {
-    if (!owner) setEditing(false);
-  }, [owner, setEditing]);
-
-  if (!owner) return null;
 
   async function openMediaLibrary() {
     setMediaOpen(true);
@@ -99,6 +99,7 @@ export function OwnerVisualToolbar() {
         return;
       }
     }
+    clearOwnerAccess();
     router.replace("/espace-proprietaire/connexion");
     router.refresh();
   }

@@ -1,6 +1,14 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const ts = require("typescript");
+
+require.extensions[".ts"] = (module, filename) => {
+  const source = fs.readFileSync(filename, "utf8");
+  module._compile(ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText, filename);
+};
 
 const root = path.join(__dirname, "..");
 const migration = fs.readFileSync(
@@ -71,4 +79,38 @@ assert.match(mediaDeleteRoute, /productUses/);
 assert.match(mediaDeleteRoute, /legacyLinks/);
 assert.match(mediaDeleteRoute, /pageUses/);
 
-console.log("Contrôles statiques de sécurité réussis : RLS, privilèges RPC, secret serveur, validation serveur et limite de soumission.");
+const { ownerAccessFromSession } = require(path.join(root, "lib", "owner-access.ts"));
+assert.equal(ownerAccessFromSession(200, { access: "unauthenticated", owner: false }), "unauthenticated");
+assert.equal(ownerAccessFromSession(200, { owner: false }), "unauthenticated");
+assert.equal(ownerAccessFromSession(200, { access: "owner", owner: false }), "unauthenticated");
+assert.equal(ownerAccessFromSession(401, { access: "unauthenticated", owner: false }), "unauthenticated");
+assert.equal(ownerAccessFromSession(403, { access: "forbidden", owner: false }), "unauthenticated");
+assert.equal(ownerAccessFromSession(200, { access: "owner", owner: true }), "owner");
+assert.equal(ownerAccessFromSession(503, { access: "owner", owner: true }), "unauthenticated");
+
+const visualEditor = fs.readFileSync(path.join(root, "lib", "visual-editor.tsx"), "utf8");
+const visualToolbar = fs.readFileSync(path.join(root, "components", "admin", "OwnerVisualToolbar.tsx"), "utf8");
+const sessionRoute = fs.readFileSync(path.join(root, "app", "api", "admin", "session", "route.ts"), "utf8");
+assert.match(visualEditor, /useState<OwnerAccessState>\("loading"\)/);
+assert.match(visualEditor, /ownerAccessFromSession\(response\.status, payload\)/);
+assert.match(visualEditor, /onAuthStateChange/);
+assert.match(visualToolbar, /if \(access !== "owner"\) return null/);
+assert.match(sessionRoute, /status: 401/);
+assert.match(sessionRoute, /status: 403/);
+assert.match(sessionRoute, /access: "owner", owner: true/);
+
+function routeFiles(directory) {
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const fullPath = path.join(directory, entry.name);
+    return entry.isDirectory() ? routeFiles(fullPath) : entry.name === "route.ts" ? [fullPath] : [];
+  });
+}
+for (const file of routeFiles(path.join(root, "app", "api", "admin"))) {
+  if (file.endsWith(path.join("admin", "session", "route.ts"))) continue;
+  const source = fs.readFileSync(file, "utf8");
+  assert.match(source, /getOwnerSession/, `${path.relative(root, file)} must verify the owner session.`);
+  assert.match(source, /status: 401/, `${path.relative(root, file)} must reject unauthenticated callers.`);
+  assert.match(source, /status: 403/, `${path.relative(root, file)} must reject authenticated non-owners.`);
+}
+
+console.log("Contrôles statiques de sécurité réussis : accès propriétaire fail-closed, RLS, privilèges RPC, secret serveur, validation et limites.");
