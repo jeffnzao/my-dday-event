@@ -10,6 +10,8 @@ import { homeContent, rentalSteps } from "@/lib/data";
 import { featuredProducts as fallbackFeaturedProducts, getDisplayPrice } from "@/lib/catalog/products";
 import { catalogCategories } from "@/lib/catalog/categories";
 import { useCatalogSelection } from "@/components/catalog/CatalogSelectionProvider";
+import { InlineEditableText } from "@/components/admin/InlineEditableText";
+import { useVisualEditor } from "@/lib/visual-editor";
 
 function isHomeContent(value: unknown): value is typeof homeContent {
   if (!value || typeof value !== "object") return false;
@@ -27,6 +29,8 @@ export function HomePage() {
   const [content, setContent] = useState(homeContent);
   const [contentError, setContentError] = useState<string | null>(null);
   const { products, catalogError } = useCatalogSelection();
+  const { owner, editing, preview, homeDraft } = useVisualEditor();
+  const displayedContent = owner && (editing || preview) ? homeDraft : content;
   const featuredProducts = products.filter((product) => product.isFeatured);
   const featured = featuredProducts.length ? featuredProducts : fallbackFeaturedProducts;
   const heroProduct = featured[0] ?? fallbackFeaturedProducts[0];
@@ -56,13 +60,13 @@ export function HomePage() {
     <>
       <section className="home-hero">
         <div className="hero-copy">
-          <span className="eyebrow">{content.eyebrow}</span>
+          <span className="eyebrow"><InlineEditableText field="eyebrow" value={displayedContent.eyebrow} /></span>
           <h1>
-            {content.title}
-            <em>{content.titleAccent}</em>
+            <InlineEditableText field="title" value={displayedContent.title} />
+            <em><InlineEditableText field="titleAccent" value={displayedContent.titleAccent} /></em>
           </h1>
-          <p className="hero-lead">{content.intro}</p>
-          <p className="hero-description">{content.description}</p>
+          <p className="hero-lead"><InlineEditableText field="intro" value={displayedContent.intro} /></p>
+          <p className="hero-description"><InlineEditableText field="description" value={displayedContent.description} /></p>
           {(contentError || catalogError) && (
             <p className="home-content-status" role="status">
               {contentError ?? catalogError} Le contenu de référence est affiché en attendant la configuration.
@@ -99,9 +103,16 @@ export function HomePage() {
         </div>
         <div className="intro-copy">
           <SectionTitle eyebrow="Une décoration à votre image">
-            {content.introductionTitle} <em>{content.introductionAccent}</em>
+            <InlineEditableText field="introductionTitle" value={displayedContent.introductionTitle} />{" "}
+            <em><InlineEditableText field="introductionAccent" value={displayedContent.introductionAccent} /></em>
           </SectionTitle>
-          {content.introduction.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+          {displayedContent.introduction.map((paragraph, index) => (
+            <p key={index}>
+              {editing && owner
+                ? <InlineEditableText field="introduction" index={index} value={paragraph} />
+                : paragraph}
+            </p>
+          ))}
           <Link className="text-link" href="/collection">Explorer la collection <ArrowRight size={15} aria-hidden="true" /></Link>
         </div>
       </section>

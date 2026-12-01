@@ -30,6 +30,14 @@ export async function GET() {
   if (!authenticated) return NextResponse.json({ error: "Connexion propriétaire requise." }, { status: 401 });
   if (!owner) return NextResponse.json({ error: "Accès propriétaire requis." }, { status: 403 });
   if (!adminClient) return NextResponse.json({ error: "La clé serveur Supabase de gestion n’est pas configurée." }, { status: 503 });
+  const { data: draft, error: draftError } = await adminClient
+    .from("wysiwyg_drafts")
+    .select("home_content")
+    .eq("singleton", true)
+    .maybeSingle();
+  if (!draftError && draft?.home_content) {
+    return NextResponse.json({ homeContent: draft.home_content });
+  }
   const { data, error } = await adminClient
     .from("site_content")
     .select("home_content")
@@ -58,9 +66,30 @@ export async function PATCH(request: NextRequest) {
   if (!body || typeof body !== "object" || !validContent((body as Record<string, unknown>).homeContent)) {
     return NextResponse.json({ error: "Un champ du contenu est manquant, trop long ou invalide." }, { status: 400 });
   }
+  const action = (body as Record<string, unknown>).action;
+  const homeContent = (body as { homeContent: Record<string, unknown> }).homeContent;
+  if (action !== undefined && action !== "save" && action !== "publish") {
+    return NextResponse.json({ error: "Action d’édition invalide." }, { status: 400 });
+  }
+  if (action === "save") {
+    const { data, error } = await adminClient
+      .from("wysiwyg_drafts")
+      .upsert({
+        singleton: true,
+        home_content: homeContent,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "singleton" })
+      .select("home_content")
+      .single();
+    if (error) {
+      console.error("WYSIWYG draft save failed:", error.message);
+      return NextResponse.json({ error: "Le brouillon n’est pas disponible. La migration WYSIWYG doit être appliquée." }, { status: 503 });
+    }
+    return NextResponse.json({ homeContent: data.home_content });
+  }
   const { data, error } = await adminClient
     .from("site_content")
-    .update({ home_content: (body as { homeContent: Record<string, unknown> }).homeContent })
+    .update({ home_content: homeContent, updated_at: new Date().toISOString() })
     .eq("singleton", true)
     .select("home_content")
     .single();
@@ -68,5 +97,9 @@ export async function PATCH(request: NextRequest) {
     console.error("Owner site content update failed:", error.message);
     return NextResponse.json({ error: "Le contenu d’accueil n’a pas pu être enregistré." }, { status: 503 });
   }
+  await adminClient
+    .from("wysiwyg_publication_log")
+    .insert({ entity_key: "home", published_content: homeContent })
+    .maybeSingle();
   return NextResponse.json({ homeContent: data.home_content });
 }

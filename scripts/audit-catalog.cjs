@@ -180,6 +180,17 @@ for (const [productId, price] of knownPrices) {
   assert.equal(catalogProducts.find((product) => product.id === productId)?.price, price);
 }
 assert.equal(catalogSettings.displayPricesPublicly, false);
+const restorationMigration = fs.readFileSync(
+  path.join(root, "supabase", "migrations", "202612010002_restore_catalog.sql"),
+  "utf8",
+);
+assert.equal(
+  (restorationMigration.match(/^  \('/gm) ?? []).length,
+  137,
+  "La migration doit restaurer exactement les 137 références documentées.",
+);
+assert.match(restorationMigration, /on conflict \(id\) do update set/);
+assert.match(restorationMigration, /It does not delete or disable any unrelated product rows/);
 assert.match(reconciliationMigration, /where id = 'trio-panneaux-luxe-blanc'/);
 assert.match(reconciliationMigration, /pricing_status = 'to_confirm'/);
 assert.match(reconciliationMigration, /display_price = null/);

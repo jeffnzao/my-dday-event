@@ -7,10 +7,14 @@ import { getDisplayPrice } from "@/lib/catalog/products";
 import type { CatalogProduct } from "@/lib/catalog/types";
 import { Photo } from "@/components/shared/Photo";
 import { useCatalogSelection } from "@/components/catalog/CatalogSelectionProvider";
+import { useVisualEditor } from "@/lib/visual-editor";
+import { OwnerProductEditor } from "@/components/admin/OwnerProductEditor";
 
 export function CatalogProductCard({ product }: { product: CatalogProduct }) {
   const { items, add, setQuantity } = useCatalogSelection();
   const [variantId, setVariantId] = useState<string | null>(product.variants[0]?.id ?? null);
+  const [productEditorOpen, setProductEditorOpen] = useState(false);
+  const { owner, editing } = useVisualEditor();
   const selected = items.find(
     (item) => item.productId === product.id && item.variantId === variantId,
   );
@@ -25,6 +29,12 @@ export function CatalogProductCard({ product }: { product: CatalogProduct }) {
 
   return (
     <article className={`catalog-product-card${product.isActive ? "" : " is-inactive"}`}>
+      {owner && editing && (
+        <button className="owner-edit-product-button" onClick={() => setProductEditorOpen(true)} type="button">
+          Modifier ce produit
+        </button>
+      )}
+      {productEditorOpen && <OwnerProductEditor product={product} onClose={() => setProductEditorOpen(false)} />}
       <div className="catalog-product-image-wrap">
         <Photo
           className="catalog-product-image"

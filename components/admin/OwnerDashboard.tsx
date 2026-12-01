@@ -8,6 +8,7 @@ import { catalogCategories } from "@/lib/catalog/categories";
 import type { CatalogProduct, CatalogVariant } from "@/lib/catalog/types";
 import { homeContent } from "@/lib/data";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { OwnerPagesManager } from "@/components/admin/OwnerPagesManager";
 
 type RequestItem = {
   product_name: string;
@@ -35,10 +36,16 @@ type QuoteRequest = {
   status: string;
   internal_notes: string;
   request_items: RequestItem[];
+  request_email_notifications?: Array<{
+    recipient_type: "owner" | "customer";
+    status: "pending" | "sent" | "failed";
+    attempt_count: number;
+    last_error: string | null;
+  }>;
 };
 
 type ProductDraft = CatalogProduct & { _new?: boolean };
-type Tab = "requests" | "catalog" | "content";
+type Tab = "requests" | "catalog" | "content" | "pages";
 const statusNames: Record<string, string> = {
   new: "Nouvelle",
   reviewing: "À étudier",
@@ -296,6 +303,28 @@ export function OwnerDashboard() {
     }
   }
 
+  async function retryNotifications() {
+    if (!selectedRequest) return;
+    setSaving(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await responseJson<{ emailNotification: string }>(
+        await fetch(`/api/admin/requests/${selectedRequest.id}/notify`, { method: "POST" }),
+      );
+      setMessage(
+        result.emailNotification === "sent"
+          ? "Notifications e-mail envoyées."
+          : "La demande est conservée, mais l’envoi reste en attente ou en échec.",
+      );
+      await loadRequests();
+    } catch (retryError) {
+      setError(retryError instanceof Error ? retryError.message : "Les notifications n’ont pas pu être relancées.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function logout() {
     const supabase = createSupabaseBrowserClient();
     if (supabase) {
@@ -322,6 +351,7 @@ export function OwnerDashboard() {
         <button aria-selected={tab === "requests"} onClick={() => setTab("requests")} role="tab" type="button">Demandes de devis ({requests.length})</button>
         <button aria-selected={tab === "catalog"} onClick={() => setTab("catalog")} role="tab" type="button">Catalogue ({products.length})</button>
         <button aria-selected={tab === "content"} onClick={() => setTab("content")} role="tab" type="button">Page d’accueil</button>
+        <button aria-selected={tab === "pages"} onClick={() => setTab("pages")} role="tab" type="button">Pages et sections</button>
       </div>
       {message && <p className="admin-message" role="status">{message}</p>}
       {error && <p className="quote-error" role="alert">{error}</p>}
@@ -352,6 +382,17 @@ export function OwnerDashboard() {
               <p>{selectedRequest.event_type} · {selectedRequest.event_date}<br />{selectedRequest.venue}, {selectedRequest.city}<br />{selectedRequest.guest_count} invités · Installation : {selectedRequest.installation_requested ? "souhaitée" : "non souhaitée"}</p>
               <h3>Articles demandés</h3>
               <ul className="admin-items">{selectedRequest.request_items.map((item, index) => <li key={`${item.product_name}:${index}`}>{item.product_name}{item.variant_name ? ` — ${item.variant_name}` : ""} × {item.quantity}<small>{item.unit_price === null ? "Prix à confirmer" : `${item.unit_price.toLocaleString("fr-FR")} € ${item.price_unit ?? ""}`}</small></li>)}</ul>
+              <h3>Notifications e-mail</h3>
+              <ul className="admin-items">
+                {(selectedRequest.request_email_notifications ?? []).map((notification) => (
+                  <li key={notification.recipient_type}>
+                    {notification.recipient_type === "owner" ? "Propriétaire" : "Client"} · {notification.status === "sent" ? "Envoyée" : notification.status === "failed" ? "En échec" : "En attente"}
+                    <small>{notification.attempt_count} tentative(s){notification.last_error ? ` · ${notification.last_error}` : ""}</small>
+                  </li>
+                ))}
+                {!selectedRequest.request_email_notifications?.length && <li>État de notification non disponible.</li>}
+              </ul>
+              <button className="button" disabled={saving} onClick={() => void retryNotifications()} type="button">Relancer les e-mails échoués</button>
               {selectedRequest.comments && <><h3>Commentaires client</h3><p>{selectedRequest.comments}</p></>}
               <label>Statut<select onChange={(event) => setSelectedRequest({ ...selectedRequest, status: event.target.value })} value={selectedRequest.status}>
                 {Object.entries(statusNames).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
@@ -382,7 +423,7 @@ export function OwnerDashboard() {
             ))}
           </div>
         </div>
-      ) : (
+      ) : tab === "pages" ? <OwnerPagesManager /> : (
         <form className="admin-content-editor" onSubmit={saveHomeContent}>
           <span className="eyebrow">Contenu éditorial</span>
           <h2>Page d’accueil</h2>

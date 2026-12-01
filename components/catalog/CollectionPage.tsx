@@ -2,6 +2,7 @@ import { CallToAction } from "@/components/shared/CallToAction";
 import { CatalogBrowser } from "@/components/catalog/CatalogBrowser";
 import { activeCatalogProducts, catalogSettings } from "@/lib/catalog/products";
 import { catalogCategories } from "@/lib/catalog/categories";
+import { DynamicCollectionsSection } from "@/components/catalog/DynamicCollectionsSection";
 
 export function CollectionPage() {
   return (
@@ -15,6 +16,7 @@ export function CollectionPage() {
           Photos, tarifs et disponibilités restent à confirmer avant publication.
         </p>
       </section>
+      <DynamicCollectionsSection />
       <section className="collection-grid-section section-pad">
         <CatalogBrowser />
         <p className="catalog-source-note">

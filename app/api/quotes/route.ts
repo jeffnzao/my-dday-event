@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
+import { sendQuoteNotifications } from "@/lib/email/quotes";
 
 const eventTypes = new Set(["Mariage", "Anniversaire", "Baptême", "Fête privée", "Autre"]);
 
@@ -17,59 +18,6 @@ function validDate(value: unknown): value is string {
 
 function hash(value: string) {
   return createHash("sha256").update(value).digest("hex");
-}
-
-function escapeHtml(value: string) {
-  return value.replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-  })[character] ?? character);
-}
-
-async function notifyEmails(requestId: string, payload: Record<string, unknown>, itemCount: number) {
-  const apiKey = process.env.RESEND_API_KEY;
-  const ownerEmail = process.env.DDAY_EVENT_OWNER_EMAIL;
-  const from = process.env.RESEND_FROM_EMAIL;
-  if (!apiKey || !ownerEmail || !from) return "not_configured" as const;
-
-  const headers = { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" };
-  const confirmationNotice =
-    "La disponibilité du matériel est confirmée par MY DDAY EVENT après réception de votre demande. L’envoi d’un devis ne constitue pas une réservation automatique.";
-  const send = async (label: string, to: string, subject: string, html: string) => {
-    try {
-      const response = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ from, to: [to], subject, html }),
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!response.ok) console.error(`${label} email provider returned status:`, response.status);
-      return response.ok;
-    } catch (error) {
-      console.error(`${label} email could not be sent:`, error instanceof Error ? error.message : "Unknown email error.");
-      return false;
-    }
-  };
-  const [ownerSent, customerSent] = await Promise.all([
-    send(
-      "Owner notification",
-      ownerEmail,
-      `Nouvelle demande de devis MY DDAY EVENT (${requestId.slice(0, 8)})`,
-      `<p>Une demande de devis a été enregistrée.</p><p>Référence : ${escapeHtml(requestId)}</p><p>Client : ${escapeHtml(String(payload.first_name))} ${escapeHtml(String(payload.last_name))}</p><p>Date de l’événement : ${escapeHtml(String(payload.event_date))}</p><p>Nombre de lignes d’articles : ${itemCount}</p><p>Consultez l’espace propriétaire pour les détails.</p>`,
-    ),
-    send(
-      "Customer confirmation",
-      String(payload.email),
-      `MY DDAY EVENT — confirmation de votre demande ${requestId.slice(0, 8)}`,
-      `<p>Bonjour ${escapeHtml(String(payload.first_name))},</p><p>Nous avons bien reçu votre demande de devis. Sa référence est ${escapeHtml(requestId)}.</p><p>${escapeHtml(confirmationNotice)}</p><p>L’envoi de cette confirmation ne vaut pas réservation. MY DDAY EVENT vous recontactera après étude de votre projet.</p>`,
-    ),
-  ]);
-  if (ownerSent && customerSent) return "sent" as const;
-  if (!ownerSent && !customerSent) return "failed" as const;
-  return "partial" as const;
 }
 
 export async function POST(request: NextRequest) {
@@ -268,7 +216,25 @@ export async function POST(request: NextRequest) {
 
   let emailNotification: "sent" | "not_configured" | "failed" | "partial";
   try {
-    emailNotification = await notifyEmails(requestId, rpcPayload, normalizedItems.length);
+    const emailItems = normalizedItems.map((item) => {
+      const product = matchingProducts.find((candidate) => candidate.id === item.product_id);
+      const price = typeof product?.price === "number" ? product.price : null;
+      return {
+        product_id: item.product_id,
+        product_name: typeof product?.name === "string" ? product.name : item.product_id,
+        variant_name: item.variant_name,
+        quantity: item.quantity,
+        unit_price: price,
+        price_unit: price === null ? null : typeof product?.price_unit === "string" ? product.price_unit : null,
+      };
+    });
+    emailNotification = await sendQuoteNotifications(
+      serviceClient,
+      requestId,
+      rpcPayload,
+      emailItems,
+      trustedOrigin ?? `${requestProtocol}://${requestHost}`,
+    );
   } catch (error) {
     console.error("Request notification could not be sent:", error instanceof Error ? error.message : "Unknown email error.");
     emailNotification = "failed";

@@ -2,6 +2,7 @@ import { Photo } from "@/components/shared/Photo";
 import { SectionTitle } from "@/components/shared/SectionTitle";
 import { CallToAction } from "@/components/shared/CallToAction";
 import { inspirations } from "@/lib/data";
+import { DynamicWeddingThemes } from "@/components/inspiration/DynamicWeddingThemes";
 
 export function WeddingsPage() {
   return (
@@ -15,6 +16,7 @@ export function WeddingsPage() {
         </div>
         <Photo className="wedding-hero-image" image={inspirations[0].image} priority sizes="(max-width: 760px) 100vw, 52vw" />
       </section>
+      <DynamicWeddingThemes />
       <section className="inspiration-section section-pad">
         <SectionTitle eyebrow="Six façons de rêver" align="center">
           Quel univers vous ressemble ?

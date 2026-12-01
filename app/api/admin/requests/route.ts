@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
   const query = request.nextUrl.searchParams.get("q")?.trim().slice(0, 100);
   let requestQuery = adminClient
     .from("requests")
-    .select("*, request_items(*)")
+    .select("*, request_items(*), request_email_notifications(*)")
     .order("created_at", { ascending: false })
     .limit(100);
   if (status && ["new", "reviewing", "quote_sent", "confirmed", "declined", "cancelled"].includes(status)) {
