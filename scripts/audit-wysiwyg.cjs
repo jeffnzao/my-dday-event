@@ -18,6 +18,8 @@ const pagesManager = fs.readFileSync(path.join(root, "components", "admin", "Own
 const pagesRoute = fs.readFileSync(path.join(root, "app", "api", "admin", "pages", "route.ts"), "utf8");
 const imageManager = fs.readFileSync(path.join(root, "components", "admin", "OwnerImageManager.tsx"), "utf8");
 const dashboard = fs.readFileSync(path.join(root, "components", "admin", "OwnerDashboard.tsx"), "utf8");
+const productCard = fs.readFileSync(path.join(root, "components", "catalog", "CatalogProductCard.tsx"), "utf8");
+const galleryDialog = fs.readFileSync(path.join(root, "components", "catalog", "ProductGalleryDialog.tsx"), "utf8");
 
 assert.match(toolbar, /Mode édition/);
 assert.match(toolbar, /Prévisualiser/);
@@ -68,6 +70,16 @@ assert.match(imageManager, /Texte alternatif/);
 assert.match(imageManager, /Médiathèque existante/);
 assert.match(imageManager, /Retirer cette image de la galerie/);
 assert.match(imageManager, /const uploading = progress !== null/);
+assert.match(imageManager, /multiple onChange=\{inputFile\}/);
+assert.match(imageManager, /uploadBatch/);
+assert.match(imageManager, /Définir comme photo principale/);
+assert.match(productCard, /ProductGalleryDialog/);
+assert.match(productCard, /catalog-product-photo-trigger/);
+assert.match(galleryDialog, /ArrowLeft/);
+assert.match(galleryDialog, /ArrowRight/);
+assert.match(galleryDialog, /onTouchEnd/);
+assert.match(galleryDialog, /aria-modal="true"/);
+assert.match(galleryDialog, /Photo \{activeIndex \+ 1\} sur \{images\.length\}/);
 assert.doesNotMatch(dashboard, /Galerie d’images \(JSON\)/);
 assert.doesNotMatch(dashboard, /galleryJson/);
 assert.match(dashboard, /OwnerImageManager/);

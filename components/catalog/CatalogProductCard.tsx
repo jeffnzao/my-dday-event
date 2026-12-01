@@ -9,11 +9,13 @@ import { Photo } from "@/components/shared/Photo";
 import { useCatalogSelection } from "@/components/catalog/CatalogSelectionProvider";
 import { useVisualEditor } from "@/lib/visual-editor";
 import { OwnerProductEditor } from "@/components/admin/OwnerProductEditor";
+import { ProductGalleryDialog } from "@/components/catalog/ProductGalleryDialog";
 
 export function CatalogProductCard({ product }: { product: CatalogProduct }) {
   const { items, add, setQuantity } = useCatalogSelection();
   const [variantId, setVariantId] = useState<string | null>(product.variants[0]?.id ?? null);
   const [productEditorOpen, setProductEditorOpen] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
   const { owner, editing } = useVisualEditor();
   const selected = items.find(
     (item) => item.productId === product.id && item.variantId === variantId,
@@ -26,6 +28,9 @@ export function CatalogProductCard({ product }: { product: CatalogProduct }) {
   const atMaximum = maximum !== null && productQuantity >= maximum;
   const displayPrice = getDisplayPrice(product, variantId);
   const categoryName = catalogCategories.find((category) => category.id === product.category)?.shortName;
+  const galleryImages = [product.image, ...product.gallery].filter(
+    (image, index, all) => all.findIndex((candidate) => candidate.src === image.src) === index,
+  );
 
   return (
     <article className={`catalog-product-card${product.isActive ? "" : " is-inactive"}`}>
@@ -35,17 +40,26 @@ export function CatalogProductCard({ product }: { product: CatalogProduct }) {
         </button>
       )}
       {productEditorOpen && <OwnerProductEditor product={product} onClose={() => setProductEditorOpen(false)} />}
+      {galleryOpen && <ProductGalleryDialog images={galleryImages} onClose={() => setGalleryOpen(false)} productName={product.name} />}
       <div className="catalog-product-image-wrap">
-        <Photo
-          className="catalog-product-image"
-          image={product.image}
-          sizes="(max-width: 600px) 48vw, (max-width: 1000px) 32vw, 22vw"
-        />
+        <button
+          aria-label={`Ouvrir la galerie de ${product.name}, ${galleryImages.length} photo${galleryImages.length > 1 ? "s" : ""}`}
+          className="catalog-product-photo-trigger"
+          onClick={() => setGalleryOpen(true)}
+          type="button"
+        >
+          <Photo
+            className="catalog-product-image"
+            image={product.image}
+            sizes="(max-width: 600px) 48vw, (max-width: 1000px) 32vw, 22vw"
+          />
+        </button>
         {product.image.src.includes("/products/generated/") && (
           <span className="catalog-generated-image-badge">Illustration commerciale indicative</span>
         )}
         {product.image.isPlaceholder && <span className="temporary-image-badge">Photo à remplacer</span>}
         {product.isFeatured && <span className="catalog-featured-badge">Coup de cœur</span>}
+        {galleryImages.length > 1 && <span className="catalog-gallery-count">{galleryImages.length} photos</span>}
       </div>
       <div className="catalog-product-copy">
         <span className="catalog-product-category">{categoryName}</span>

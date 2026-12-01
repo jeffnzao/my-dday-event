@@ -233,6 +233,7 @@ h1 em, h2 em { font-weight: 400; }
 .catalog-controls { align-items: stretch; flex-direction: column; gap: 8px; }
 .catalog-sort { width: 100%; }
 .catalog-category-nav { margin-right: -23px; margin-left: -23px; padding: 3px 23px 15px; }
+.catalog-category-nav { width: 100%; max-width: 100%; margin-right: 0; margin-left: 0; padding-right: 0; padding-left: 0; }
 .catalog-results-header { font-size: 9px; }
 .catalog-product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px 10px; }
 .catalog-product-copy { padding: 10px 9px 10px; }
@@ -274,6 +275,19 @@ h1 em, h2 em { font-weight: 400; }
 .catalog-product-card { min-width: 0; background: var(--white); border: 1px solid #e8e4dc; }
 .catalog-product-card.is-inactive { opacity: .58; }
 .catalog-product-image-wrap { position: relative; overflow: hidden; background: #eee9e1; }
+.catalog-product-photo-trigger { display: block; width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
+.catalog-gallery-count {
+  position: absolute;
+  left: 9px;
+  bottom: 9px;
+  z-index: 2;
+  padding: 7px 9px;
+  background: rgba(38,35,32,.88);
+  color: white;
+  font-size: 8px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
 .catalog-product-image { width: 100%; aspect-ratio: 1.05; }
 .temporary-image-badge, .catalog-featured-badge { position: absolute; z-index: 1; padding: 8px 10px; background: rgba(255,254,250,.91); color: #625e57; font-size: 8px; letter-spacing: .09em; text-transform: uppercase; }
 .temporary-image-badge { right: 9px; bottom: 9px; }
@@ -289,6 +303,43 @@ h1 em, h2 em { font-weight: 400; }
   letter-spacing: .09em;
   text-transform: uppercase;
 }
+.product-gallery-dialog {
+  position: fixed;
+  z-index: 180;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding: 50px clamp(14px, 4vw, 58px) 18px;
+  background: rgba(20,18,16,.96);
+  color: white;
+}
+.product-gallery-close {
+  position: absolute;
+  z-index: 2;
+  top: 14px;
+  right: 18px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.35);
+  background: transparent;
+  color: white;
+  cursor: pointer;
+}
+.product-gallery-stage { position: relative; min-height: 0; display: grid; place-items: center; }
+.product-gallery-stage figure { width: min(1120px, 100%); height: 100%; min-height: 0; margin: 0; display: grid; grid-template-rows: minmax(0,1fr) auto; }
+.product-gallery-stage img { width: 100%; height: 100%; min-height: 0; object-fit: contain; touch-action: pan-y; }
+.product-gallery-stage figcaption { padding-top: 10px; color: rgba(255,255,255,.8); font-size: 11px; text-align: center; }
+.product-gallery-arrow { position: absolute; z-index: 1; top: 50%; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.4); border-radius: 50%; background: rgba(20,18,16,.72); color: white; cursor: pointer; transform: translateY(-50%); }
+.product-gallery-arrow.is-previous { left: 0; }
+.product-gallery-arrow.is-next { right: 0; }
+.product-gallery-footer { min-height: 82px; display: grid; justify-items: center; gap: 10px; padding-top: 12px; }
+.product-gallery-footer > span { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+.product-gallery-thumbnails { max-width: 100%; display: flex; gap: 7px; overflow-x: auto; }
+.product-gallery-thumbnails button { width: 72px; height: 54px; padding: 0; border: 2px solid transparent; background: transparent; cursor: pointer; opacity: .6; }
+.product-gallery-thumbnails button[aria-pressed="true"] { border-color: white; opacity: 1; }
+.product-gallery-thumbnails img { width: 100%; height: 100%; object-fit: cover; }
 .catalog-featured-badge { top: 9px; left: 9px; color: #716359; }
 .catalog-product-copy { padding: 15px 15px 13px; }
 .catalog-product-category { display: block; min-height: 14px; color: var(--muted); font-size: 9px; letter-spacing: .07em; text-transform: uppercase; }
@@ -348,6 +399,7 @@ h1 em, h2 em { font-weight: 400; }
   .catalog-product-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
 }
 @media (max-width: 760px) {
+  html, body { max-width: 100%; overflow-x: clip; }
   body { font-size: 14px; }
   .header-inner { min-height: 70px; padding: 0 22px; }
   .wordmark { font-size: 25px; }
@@ -850,6 +902,9 @@ h1 em, h2 em { font-weight: 400; }
 .admin-image-dropzone span { color: var(--muted); font-size: 10px; }
 .admin-image-pending { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: 16px; margin-bottom: 16px; padding: 14px; border: 1px solid var(--line); }
 .admin-image-pending > img { width: 100%; max-height: 240px; object-fit: contain; background: var(--paper); }
+.admin-image-batch { display: grid; gap: 10px; margin-bottom: 16px; padding: 14px; border: 1px solid var(--line); background: var(--paper); }
+.admin-image-batch article { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: center; padding: 8px; background: var(--white); }
+.admin-image-batch article img { width: 150px; height: 110px; object-fit: cover; }
 .admin-upload-progress { position: relative; height: 22px; overflow: hidden; background: var(--paper); border: 1px solid var(--line); }
 .admin-upload-progress > span { display: block; height: 100%; background: var(--rose); transition: width .15s; }
 .admin-upload-progress > small { position: absolute; inset: 3px 0 0; text-align: center; color: var(--ink); }
@@ -960,8 +1015,12 @@ h1 em, h2 em { font-weight: 400; }
   .admin-main-image,
   .admin-image-pending,
   .admin-image-gallery { grid-template-columns: 1fr; }
+  .admin-image-batch article { grid-template-columns: 1fr; }
+  .admin-image-batch article img { width: 100%; height: 180px; }
   .admin-image-library { inset: 8px; padding: 12px; }
   .admin-image-library > div { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .product-gallery-dialog { padding: 52px 8px 10px; }
+  .product-gallery-arrow { width: 38px; height: 38px; }
   .owner-page-create { grid-template-columns: 1fr; }
   .owner-page-preview { inset: 8px; padding: 8px; }
   .dynamic-collection-gallery,

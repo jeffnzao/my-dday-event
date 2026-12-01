@@ -17,7 +17,7 @@ require.extensions[".ts"] = (module, filename) => {
 
 const root = path.join(__dirname, "..");
 const { catalogCategories } = require(path.join(root, "lib", "catalog", "categories.ts"));
-const { catalogProducts, catalogSettings } = require(path.join(root, "lib", "catalog", "products.ts"));
+const { catalogProducts, catalogSettings, getDisplayPrice } = require(path.join(root, "lib", "catalog", "products.ts"));
 const { productFromDatabaseRow, productToDatabaseRow } = require(path.join(root, "lib", "catalog", "database.ts"));
 const reconciliationMigration = fs.readFileSync(
   path.join(root, "supabase", "migrations", "202611170002_catalog_reconciliation.sql"),
@@ -36,6 +36,12 @@ const expectedCounts = new Map([
   ["autres-decoration", 8],
   ["buffet", 4],
   ["coin-mariee", 8],
+]);
+const unconfirmedIds = new Set([
+  "chemin-floral-blanc-1m",
+  "chemin-floral-rouge-1m",
+  "chemin-floral-rose-1m",
+  "chemin-floral-nature-1m",
 ]);
 const removedProducts = [
   "rideau lumineux bleu roi",
@@ -75,8 +81,11 @@ const realPhotographedProducts = catalogProducts.filter(
 const generatedProductImages = catalogProducts.filter(
   (product) => product.image.src.includes("/products/generated/"),
 );
-assert.equal(realPhotographedProducts.length, 62, "Les 62 photos fiables extraites doivent rester intactes.");
-assert.equal(generatedProductImages.length, 75, "Les 75 références sans photo fiable doivent recevoir une illustration commerciale distincte.");
+const reconciledSourceProducts = catalogProducts.filter(
+  (product) => product.gallery.some((image) => image.src.includes("/products/catalogue/")),
+);
+assert.equal(reconciledSourceProducts.length, 94, "Les 94 produits avec photo ODT certaine doivent conserver leurs sources originales.");
+assert.equal(generatedProductImages.length, 43, "Seules les 43 références sans photo ODT associable restent illustrées.");
 assert.equal(photographedProducts.length, 137, "Chaque référence doit disposer d’un visuel commercial.");
 assert.deepEqual(
   new Set(catalogProducts.map((product) => product.category)),
@@ -106,7 +115,11 @@ for (const product of catalogProducts) {
     assert.match(product.image.alt, /Illustration commerciale indicative/);
   }
   assert.equal(product.displayPrice, null, `Un prix ne doit pas être affiché avant confirmation : ${product.id}`);
-  assert.equal(product.pricingStatus, "to_confirm", `Le statut tarifaire doit rester à confirmer : ${product.id}`);
+  assert.equal(
+    product.pricingStatus,
+    unconfirmedIds.has(product.id) ? "to_confirm" : "confirmed",
+    `Statut tarifaire incorrect : ${product.id}`,
+  );
   assert.ok(product.price === null || (Number.isFinite(product.price) && product.price >= 0));
   assert.ok(product.priceUnit.includes("confirmer"));
   assert.ok(product.pricingNotes.includes("L.odt"));
@@ -187,7 +200,18 @@ const knownPrices = new Map([
 for (const [productId, price] of knownPrices) {
   assert.equal(catalogProducts.find((product) => product.id === productId)?.price, price);
 }
-assert.equal(catalogSettings.displayPricesPublicly, false);
+assert.equal(catalogSettings.displayPricesPublicly, true);
+assert.equal(catalogProducts.filter((product) => product.pricingStatus === "confirmed").length, 133);
+assert.deepEqual(
+  catalogProducts.filter((product) => product.pricingStatus !== "confirmed").map((product) => product.id).sort(),
+  [...unconfirmedIds].sort(),
+  "Seuls les quatre chemins floraux de 1 m doivent rester à confirmer.",
+);
+for (const product of catalogProducts) {
+  const firstVariant = product.variants[0]?.id ?? undefined;
+  const display = getDisplayPrice(product, firstVariant);
+  assert.equal(display !== null, !unconfirmedIds.has(product.id), `Visibilité tarifaire incorrecte : ${product.id}`);
+}
 for (const category of catalogCategories) {
   const cover = path.join(root, "public", "images", "collections", `${category.id}.webp`);
   assert.ok(fs.existsSync(cover), `Couverture de collection manquante : ${category.id}`);
@@ -224,5 +248,5 @@ for (const product of catalogProducts) {
 }
 
 console.log(
-  `Catalogue vérifié : ${catalogProducts.length} références, ${realPhotographedProducts.length} photographies réelles intactes, ${generatedProductImages.length} illustrations commerciales intégrées, ${catalogCategories.length} catégories, ${totalVariants} variantes structurées, ${seasonalCompositions.reduce((total, product) => total + product.variants.length, 0)} variantes tarifées par saison et taille.`,
+  `Catalogue vérifié : ${catalogProducts.length} références, 133 tarifs confirmés, 4 tarifs masqués, ${reconciledSourceProducts.length} fiches avec photographie client, ${generatedProductImages.length} illustrations commerciales sans source associable, ${catalogCategories.length} catégories, ${totalVariants} variantes structurées, ${seasonalCompositions.reduce((total, product) => total + product.variants.length, 0)} variantes tarifées par saison et taille.`,
 );

@@ -19,6 +19,12 @@ type PendingImage = {
   target: "primary" | number | "new";
 };
 
+type PendingBatchItem = {
+  file: File;
+  preview: string;
+  alt: string;
+};
+
 type Props = {
   primaryImage: ProductImage;
   gallery: ProductImage[];
@@ -35,18 +41,25 @@ async function readResponse(response: Response) {
 export function OwnerImageManager({ primaryImage, gallery, onPrimaryChange, onGalleryChange }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const previewRef = useRef<string | null>(null);
+  const batchPreviewRef = useRef<PendingBatchItem[]>([]);
   const [media, setMedia] = useState<MediaAsset[]>([]);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [libraryTarget, setLibraryTarget] = useState<"primary" | number | "new">("new");
   const [pending, setPending] = useState<PendingImage | null>(null);
+  const [pendingBatch, setPendingBatch] = useState<PendingBatchItem[]>([]);
   const [progress, setProgress] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const uploading = progress !== null;
 
+  useEffect(() => {
+    batchPreviewRef.current = pendingBatch;
+  }, [pendingBatch]);
+
   useEffect(() => () => {
     if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    batchPreviewRef.current.forEach((item) => URL.revokeObjectURL(item.preview));
   }, []);
 
   async function loadMedia() {
@@ -85,8 +98,28 @@ export function OwnerImageManager({ primaryImage, gallery, onPrimaryChange, onGa
   }
 
   function inputFile(event: ChangeEvent<HTMLInputElement>) {
-    chooseFile(event.target.files?.[0], "new");
+    chooseFiles(Array.from(event.target.files ?? []));
     event.target.value = "";
+  }
+
+  function chooseFiles(files: File[]) {
+    if (uploading) return;
+    const availableSlots = Math.max(0, 12 - gallery.length);
+    const valid = files.filter((file) =>
+      ["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type) &&
+      file.size <= 10 * 1024 * 1024,
+    ).slice(0, availableSlots);
+    if (valid.length !== files.length) {
+      setError("Certaines images ont été ignorées : format/taille invalide ou limite de 12 photos atteinte.");
+    } else {
+      setError(null);
+    }
+    pendingBatch.forEach((item) => URL.revokeObjectURL(item.preview));
+    setPendingBatch(valid.map((file) => ({
+      file,
+      preview: URL.createObjectURL(file),
+      alt: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
+    })));
   }
 
   function requestFile(target: PendingImage["target"]) {
@@ -139,6 +172,7 @@ export function OwnerImageManager({ primaryImage, gallery, onPrimaryChange, onGa
         setError(uploadError instanceof Error ? uploadError.message : "Le téléversement a échoué.");
         setProgress(null);
       }
+
     };
     xhr.onerror = () => {
       setError("La connexion au stockage a échoué. Réessayez.");
@@ -147,10 +181,50 @@ export function OwnerImageManager({ primaryImage, gallery, onPrimaryChange, onGa
     xhr.send(form);
   }
 
+  async function uploadBatch() {
+    if (!pendingBatch.length) return;
+    setProgress(0);
+    setError(null);
+    const uploaded: ProductImage[] = [];
+    for (let index = 0; index < pendingBatch.length; index += 1) {
+      const item = pendingBatch[index];
+      const form = new FormData();
+      form.set("file", item.file);
+      form.set("title", item.file.name.replace(/\.[^.]+$/, ""));
+      form.set("altText", item.alt);
+      const response = await fetch("/api/admin/media-library", { method: "POST", body: form });
+      try {
+        const result = await readResponse(response);
+        uploaded.push({
+          src: result.media.src,
+          alt: item.alt || result.media.alt_text || result.media.title,
+          isPlaceholder: false,
+        });
+      } catch (uploadError) {
+        if (uploaded.length) {
+          onGalleryChange([...gallery, ...uploaded]);
+          setMessage(`${uploaded.length} image${uploaded.length > 1 ? "s" : ""} téléversée${uploaded.length > 1 ? "s" : ""} avant l’échec. Enregistrez le produit pour conserver les associations réussies.`);
+        }
+        pendingBatch.forEach((pendingItem) => URL.revokeObjectURL(pendingItem.preview));
+        setPendingBatch([]);
+        setProgress(null);
+        setError(uploadError instanceof Error ? uploadError.message : "Le téléversement multiple a échoué.");
+        return;
+      }
+      setProgress(Math.round(((index + 1) / pendingBatch.length) * 100));
+    }
+    onGalleryChange([...gallery, ...uploaded]);
+    pendingBatch.forEach((item) => URL.revokeObjectURL(item.preview));
+    setPendingBatch([]);
+    setProgress(null);
+    setMessage(`${uploaded.length} image${uploaded.length > 1 ? "s" : ""} téléversée${uploaded.length > 1 ? "s" : ""}. Enregistrez les modifications du produit.`);
+    await loadMedia();
+  }
+
   function drop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
     setDragging(false);
-    chooseFile(event.dataTransfer.files?.[0], "new");
+    chooseFiles(Array.from(event.dataTransfer.files));
   }
 
   function move(index: number, offset: number) {
@@ -185,8 +259,17 @@ export function OwnerImageManager({ primaryImage, gallery, onPrimaryChange, onGa
     } else {
       onGalleryChange([...gallery, image]);
     }
+
     setLibraryOpen(false);
     setMessage("Image de la médiathèque sélectionnée. Enregistrez les modifications du produit.");
+  }
+
+  function makePrimary(index: number) {
+    if (uploading) return;
+    const nextPrimary = gallery[index];
+    onGalleryChange(gallery.map((image, itemIndex) => itemIndex === index ? primaryImage : image));
+    onPrimaryChange(nextPrimary);
+    setMessage("Photo principale modifiée. Enregistrez les modifications du produit.");
   }
 
   return (
@@ -219,7 +302,7 @@ export function OwnerImageManager({ primaryImage, gallery, onPrimaryChange, onGa
         <strong>Glissez-déposez une image ici</strong>
         <span>JPG, PNG, WebP ou AVIF · 10 Mo maximum</span>
         <button disabled={uploading} onClick={() => inputRef.current?.click()} type="button">Parcourir mes fichiers</button>
-        <input ref={inputRef} accept="image/jpeg,image/png,image/webp,image/avif" className="sr-only" onChange={inputFile} type="file" />
+        <input ref={inputRef} accept="image/jpeg,image/png,image/webp,image/avif" className="sr-only" multiple onChange={inputFile} type="file" />
       </div>
       {pending && (
         <div className="admin-image-pending">
@@ -235,6 +318,29 @@ export function OwnerImageManager({ primaryImage, gallery, onPrimaryChange, onGa
           </div>
         </div>
       )}
+      {pendingBatch.length > 0 && (
+        <div className="admin-image-batch">
+          <strong>{pendingBatch.length} image{pendingBatch.length > 1 ? "s" : ""} prête{pendingBatch.length > 1 ? "s" : ""} à être téléversée{pendingBatch.length > 1 ? "s" : ""}</strong>
+          {pendingBatch.map((item, index) => (
+            <article key={`${item.file.name}:${index}`}>
+              <img alt={`Aperçu de ${item.file.name}`} src={item.preview} />
+              <label>Texte alternatif
+                <input
+                  maxLength={250}
+                  onChange={(event) => setPendingBatch((current) => current.map((candidate, itemIndex) =>
+                    itemIndex === index ? { ...candidate, alt: event.target.value } : candidate))}
+                  value={item.alt}
+                />
+              </label>
+            </article>
+          ))}
+          {progress !== null && <div className="admin-upload-progress"><span style={{ width: `${progress}%` }} /> <small>{progress}%</small></div>}
+          <div className="admin-image-actions">
+            <button className="button button-dark" disabled={uploading} onClick={() => void uploadBatch()} type="button"><Check size={14} /> Téléverser la sélection</button>
+            <button disabled={uploading} onClick={() => { pendingBatch.forEach((item) => URL.revokeObjectURL(item.preview)); setPendingBatch([]); }} type="button">Annuler</button>
+          </div>
+        </div>
+      )}
       <div className="admin-image-gallery">
         {gallery.map((image, index) => (
           <article key={`${image.src}:${index}`}>
@@ -243,6 +349,7 @@ export function OwnerImageManager({ primaryImage, gallery, onPrimaryChange, onGa
             <div className="admin-image-actions">
               <button aria-label="Monter cette image" disabled={uploading || index === 0} onClick={() => move(index, -1)} type="button"><ArrowUp size={14} /></button>
               <button aria-label="Descendre cette image" disabled={uploading || index === gallery.length - 1} onClick={() => move(index, 1)} type="button"><ArrowDown size={14} /></button>
+              <button disabled={uploading} onClick={() => makePrimary(index)} type="button">Définir comme photo principale</button>
               <button disabled={uploading} onClick={() => requestFile(index)} type="button"><RefreshCw size={14} /> Remplacer</button>
               <button disabled={uploading} onClick={() => openLibrary(index)} type="button"><ImagePlus size={14} /> Médiathèque</button>
               <button className="owner-danger" disabled={uploading} onClick={() => removeGallery(index)} type="button"><Trash2 size={14} /> Supprimer</button>

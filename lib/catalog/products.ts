@@ -1,5 +1,7 @@
 import { catalogCategories } from "./categories";
 import type { CatalogProduct, CatalogVariant } from "./types";
+import certainClientPhotoMap from "./certain-client-photo-map.json";
+import { pricingStatusFromDocumentedSources } from "./pricing-status";
 
 type VariantInput = Omit<CatalogVariant, "displayPrice"> & { displayPrice?: string | null };
 
@@ -514,16 +516,23 @@ function toProduct(input: ProductInput, category: string, displayOrder: number):
   }));
   const generatedIllustration = generatedIllustrations[input.id];
   const catalogPhoto = catalogPhotoMapping[input.id];
+  const reconciledGallery = (certainClientPhotoMap as Record<string, string[]>)[input.id];
   const generatedCommercialPhoto = generatedCommercialProductIds.has(input.id)
     ? `/images/products/generated/${input.id}.webp`
     : null;
-  const photoGallery = catalogPhoto
-    ? catalogPhoto.gallery.map((src) => ({
+  const photoGallery = reconciledGallery
+    ? reconciledGallery.map((src) => ({
         src,
         alt: `Photographie de ${input.name}`,
         isPlaceholder: false,
       }))
-    : generatedCommercialPhoto
+    : catalogPhoto
+      ? catalogPhoto.gallery.map((src) => ({
+          src,
+          alt: `Photographie de ${input.name}`,
+          isPlaceholder: false,
+        }))
+      : generatedCommercialPhoto
       ? [{
           src: generatedCommercialPhoto,
           alt: `Illustration commerciale indicative de ${input.name}`,
@@ -540,7 +549,7 @@ function toProduct(input: ProductInput, category: string, displayOrder: number):
     priceUnit: input.priceUnit ?? (input.packContents?.length
       ? "Prix du pack — type et durée à confirmer"
       : "Unité, type et durée à confirmer"),
-    pricingStatus: input.pricingStatus ?? (input.price === null && variants.length === 0 ? "unpriced" : "to_confirm"),
+    pricingStatus: input.pricingStatus ?? pricingStatusFromDocumentedSources(input.id),
     displayPrice: input.displayPrice ?? null,
     pricingNotes: sourcePricingNote,
     dimensions: input.dimensions ?? [],
@@ -549,7 +558,13 @@ function toProduct(input: ProductInput, category: string, displayOrder: number):
     packContents: input.packContents ?? [],
     packLimit: input.packLimit ?? null,
     maxQuantity: input.maxQuantity ?? null,
-    image: catalogPhoto
+    image: reconciledGallery?.[0]
+      ? {
+          src: reconciledGallery[0],
+          alt: `Photographie de ${input.name}`,
+          isPlaceholder: false,
+        }
+      : catalogPhoto
       ? {
           src: catalogPhoto.src,
           alt: `Photographie de ${input.name}`,
@@ -581,7 +596,7 @@ export const catalogProducts: CatalogProduct[] = groups.flatMap((group) =>
 );
 
 export const catalogSettings = {
-  displayPricesPublicly: false,
+  displayPricesPublicly: true,
   sourceDocument: "L.odt",
   pricingNotice: "Tarifs et unités à valider avant confirmation de votre devis.",
 };
