@@ -4,6 +4,8 @@
 
 - Branche : `main`.
 - Remote : `origin` → `jeffnzao/my-dday-event`.
+- Commit fonctionnel poussé : `cd80a4a9bb9f006a04687c40de98e883b017e27d`.
+- URL GitHub : `https://github.com/jeffnzao/my-dday-event/commit/cd80a4a9bb9f006a04687c40de98e883b017e27d`.
 - Aucun `git push --force` utilisé.
 - Modifications préexistantes conservées.
 
@@ -47,17 +49,14 @@
 
 ## Vercel
 
-Le CLI Vercel n’est pas authentifié localement et aucun projet n’est lié dans ce checkout. Le flux de connexion a démarré mais n’a pas été validé.
+Le CLI Vercel n’était pas authentifié dans ce checkout, mais l’intégration Git a déployé le commit poussé sur `main`.
 
-Par conséquent, aucun Preview ou déploiement Production n’est annoncé dans ce rapport. Le commit et le push Git peuvent être réalisés, puis la propriétaire devra authentifier Vercel ou demander le déploiement automatique Git.
+- URL Production : `https://my-dday-event.vercel.app/`
+- Nouvelle route `/api/admin/pages` : protégée par une réponse `401` en Production.
+- Catalogue Production : `137` références renvoyées.
+- Page dynamique de contrôle : `200`, puis supprimée.
+- Collection publique de contrôle : visible via l’API, puis supprimée.
+- Média de contrôle téléversé dans le bucket privé : accessible via son endpoint, puis supprimé.
+- Le test temporaire n’a créé aucune demande client et n’a envoyé aucun e-mail.
 
-Après déploiement Preview, les contrôles à réaliser sont :
-
-1. catalogue à 137 références ;
-2. associations des 62 références photographiées ;
-3. demande de devis et état de notification ;
-4. connexion propriétaire ;
-5. upload réel dans la médiathèque ;
-6. collection, thème et galerie ;
-7. création, aperçu, publication et dépublication d’une page ;
-8. accès administrateur refusé à un visiteur.
+Aucune URL Preview distincte n’a pu être relevée avec le CLI local. Il reste à réaliser une vérification manuelle propriétaire connectée pour la navigation de l’interface, ainsi qu’un test Resend uniquement après configuration de `RESEND_API_KEY` et `RESEND_FROM_EMAIL`.
