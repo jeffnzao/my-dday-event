@@ -9,6 +9,7 @@ import type { CatalogProduct, CatalogVariant } from "@/lib/catalog/types";
 import { homeContent } from "@/lib/data";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { OwnerPagesManager } from "@/components/admin/OwnerPagesManager";
+import { OwnerImageManager } from "@/components/admin/OwnerImageManager";
 
 type RequestItem = {
   product_name: string;
@@ -77,7 +78,6 @@ export function OwnerDashboard() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [variantJson, setVariantJson] = useState("[]");
-  const [galleryJson, setGalleryJson] = useState("[]");
   const [dimensionsText, setDimensionsText] = useState("");
   const [colorsText, setColorsText] = useState("");
   const [packContentsText, setPackContentsText] = useState("");
@@ -169,7 +169,6 @@ export function OwnerDashboard() {
         };
     setDraft(fresh);
     setVariantJson(JSON.stringify(fresh.variants, null, 2));
-    setGalleryJson(JSON.stringify(fresh.gallery, null, 2));
     setDimensionsText(fresh.dimensions.join(", "));
     setColorsText(fresh.colors.join(", "));
     setPackContentsText(fresh.packContents.join(", "));
@@ -189,7 +188,6 @@ export function OwnerDashboard() {
     setMessage(null);
     try {
       const variants = JSON.parse(variantJson) as CatalogVariant[];
-      const gallery = JSON.parse(galleryJson);
       const nameSlug = draft.name.trim().toLocaleLowerCase("fr")
         .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
         .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -201,7 +199,6 @@ export function OwnerDashboard() {
         colors: colorsText.split(",").map((value) => value.trim()).filter(Boolean),
         packContents: packContentsText.split(",").map((value) => value.trim()).filter(Boolean),
         variants,
-        gallery,
       };
       const saved = await responseJson<{ product: CatalogProduct }>(
         await fetch("/api/admin/products", {
@@ -467,10 +464,13 @@ export function OwnerDashboard() {
               <label>Contenu du pack, séparé par virgules<input onChange={(event) => setPackContentsText(event.target.value)} value={packContentsText} /></label>
               <label>Limite par référence<input min="1" onChange={(event) => setProductField("packLimit", event.target.value ? Number(event.target.value) : null)} type="number" value={draft.packLimit ?? ""} /></label>
               <label>Quantité maximale<input min="1" onChange={(event) => setProductField("maxQuantity", event.target.value ? Number(event.target.value) : null)} type="number" value={draft.maxQuantity ?? ""} /></label>
-              <label>Adresse image (fichier local ou HTTPS)<input maxLength={500} onChange={(event) => setProductField("image", { ...draft.image, src: event.target.value, isPlaceholder: event.target.value.includes("placeholder") })} required value={draft.image.src} /></label>
-              <label>Texte alternatif image<input maxLength={250} onChange={(event) => setProductField("image", { ...draft.image, alt: event.target.value })} value={draft.image.alt} /></label>
               <label className="admin-wide">Variantes (JSON)<textarea onChange={(event) => setVariantJson(event.target.value)} rows={6} value={variantJson} /></label>
-              <label className="admin-wide">Galerie d’images (JSON)<textarea onChange={(event) => setGalleryJson(event.target.value)} rows={4} value={galleryJson} /></label>
+              <OwnerImageManager
+                gallery={draft.gallery}
+                primaryImage={draft.image}
+                onGalleryChange={(gallery) => setProductField("gallery", gallery)}
+                onPrimaryChange={(image) => setProductField("image", image)}
+              />
               <label className="admin-check"><input checked={draft.isActive} onChange={(event) => setProductField("isActive", event.target.checked)} type="checkbox" /> Référence active</label>
               <label className="admin-check"><input checked={draft.isFeatured} onChange={(event) => setProductField("isFeatured", event.target.checked)} type="checkbox" /> Mettre en avant</label>
             </div>

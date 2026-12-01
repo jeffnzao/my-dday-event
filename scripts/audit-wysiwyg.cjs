@@ -16,6 +16,8 @@ const collectionsManager = fs.readFileSync(path.join(root, "components", "admin"
 const themesManager = fs.readFileSync(path.join(root, "components", "admin", "OwnerWeddingThemesManager.tsx"), "utf8");
 const pagesManager = fs.readFileSync(path.join(root, "components", "admin", "OwnerPagesManager.tsx"), "utf8");
 const pagesRoute = fs.readFileSync(path.join(root, "app", "api", "admin", "pages", "route.ts"), "utf8");
+const imageManager = fs.readFileSync(path.join(root, "components", "admin", "OwnerImageManager.tsx"), "utf8");
+const dashboard = fs.readFileSync(path.join(root, "components", "admin", "OwnerDashboard.tsx"), "utf8");
 
 assert.match(toolbar, /Mode édition/);
 assert.match(toolbar, /Prévisualiser/);
@@ -59,5 +61,16 @@ assert.match(pagesManager, /Prévisualiser/);
 assert.match(pagesManager, /Dépublier/);
 assert.match(pagesRoute, /reservedPageSlugs/);
 assert.match(fs.readFileSync(path.join(root, "app", "api", "admin", "pages", "[id]", "route.ts"), "utf8"), /page vide ne peut pas être publiée/);
+assert.match(imageManager, /Glissez-déposez une image ici/);
+assert.match(imageManager, /Parcourir mes fichiers/);
+assert.match(imageManager, /xhr\.upload\.onprogress/);
+assert.match(imageManager, /Texte alternatif/);
+assert.match(imageManager, /Médiathèque existante/);
+assert.match(imageManager, /Retirer cette image de la galerie/);
+assert.match(imageManager, /const uploading = progress !== null/);
+assert.doesNotMatch(dashboard, /Galerie d’images \(JSON\)/);
+assert.doesNotMatch(dashboard, /galleryJson/);
+assert.match(dashboard, /OwnerImageManager/);
+assert.match(productEditor, /OwnerImageManager/);
 
 console.log("Contrôles WYSIWYG réussis : barre owner, édition inline, produit propriétaire, session serveur et persistance préparée.");

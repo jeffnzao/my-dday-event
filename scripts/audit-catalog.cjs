@@ -180,6 +180,11 @@ for (const [productId, price] of knownPrices) {
   assert.equal(catalogProducts.find((product) => product.id === productId)?.price, price);
 }
 assert.equal(catalogSettings.displayPricesPublicly, false);
+for (const category of catalogCategories) {
+  const cover = path.join(root, "public", "images", "collections", `${category.id}.webp`);
+  assert.ok(fs.existsSync(cover), `Couverture de collection manquante : ${category.id}`);
+  assert.ok(fs.statSync(cover).size > 50_000, `Couverture de collection trop petite : ${category.id}`);
+}
 const restorationMigration = fs.readFileSync(
   path.join(root, "supabase", "migrations", "202612010002_restore_catalog.sql"),
   "utf8",

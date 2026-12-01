@@ -13,6 +13,8 @@ const emailMigration = fs.readFileSync(path.join(root, "supabase", "migrations",
 const emailService = fs.readFileSync(path.join(root, "lib", "email", "quotes.ts"), "utf8");
 const ownerRequests = fs.readFileSync(path.join(root, "app", "api", "admin", "requests", "route.ts"), "utf8");
 const ownerCompatibilityMigration = fs.readFileSync(path.join(root, "supabase", "migrations", "202612010003_owner_media_compatibility.sql"), "utf8");
+const mediaDeleteRoute = fs.readFileSync(path.join(root, "app", "api", "admin", "media-library", "[id]", "route.ts"), "utf8");
+const mediaLibraryRoute = fs.readFileSync(path.join(root, "app", "api", "admin", "media-library", "route.ts"), "utf8");
 
 for (const table of ["owner_users", "products", "requests", "request_items", "catalog_settings", "site_content", "quote_rate_limits"]) {
   assert.match(migration, new RegExp(`alter table public\\.${table} enable row level security`), `${table} must enable RLS`);
@@ -57,5 +59,10 @@ assert.match(ownerRequests, /request_email_notifications/);
 assert.match(ownerCompatibilityMigration, /owner_users_sync_app_role/);
 assert.match(ownerCompatibilityMigration, /alter column byte_size drop not null/);
 assert.match(ownerCompatibilityMigration, /visual_collection_gallery_cleanup/);
+assert.match(mediaLibraryRoute, /from\("products"\)\.select\("id,image,gallery"\)/);
+assert.match(mediaDeleteRoute, /public-media-assets/);
+assert.match(mediaDeleteRoute, /productUses/);
+assert.match(mediaDeleteRoute, /legacyLinks/);
+assert.match(mediaDeleteRoute, /pageUses/);
 
 console.log("Contrôles statiques de sécurité réussis : RLS, privilèges RPC, secret serveur, validation serveur et limite de soumission.");

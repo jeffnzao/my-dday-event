@@ -13,14 +13,21 @@ export async function GET() {
   const { data, error } = await adminClient.from("media_assets").select("*").neq("status", "archived").order("created_at", { ascending: false });
   if (error) return NextResponse.json({ error: "La médiathèque n’a pas pu être chargée." }, { status: 503 });
   const ids = (data ?? []).map((item) => item.id);
-  let usage = new Map<string, number>();
+  const usage = new Map<string, number>();
   if (ids.length) {
-    const [collections, themes, items, galleries] = await Promise.all([
+    const [collections, themes, items, galleries, products, legacyGalleries, legacyLinks, pages] = await Promise.all([
       adminClient.from("visual_collections").select("cover_media_id").in("cover_media_id", ids),
       adminClient.from("wedding_themes").select("cover_media_id").in("cover_media_id", ids),
       adminClient.from("collection_items").select("cover_media_id").in("cover_media_id", ids),
       adminClient.from("visual_gallery_media").select("media_id").in("media_id", ids),
+      adminClient.from("products").select("id,image,gallery"),
+      adminClient.from("galleries").select("cover_media_id").in("cover_media_id", ids),
+      adminClient.from("gallery_media").select("media_id").in("media_id", ids),
+      adminClient.from("site_pages").select("draft_content,published_content"),
     ]);
+    if ([collections, themes, items, galleries, products, legacyGalleries, legacyLinks, pages].some((result) => result.error)) {
+      return NextResponse.json({ error: "Les utilisations des médias n’ont pas pu être contrôlées." }, { status: 503 });
+    }
     const count = (rows: Array<{ cover_media_id?: string | null; media_id?: string | null }> | null) => {
       for (const row of rows ?? []) {
         const id = row.cover_media_id ?? row.media_id;
@@ -31,6 +38,23 @@ export async function GET() {
     count(themes.data);
     count(items.data);
     count(galleries.data);
+    count(legacyGalleries.data);
+    count(legacyLinks.data);
+    for (const product of products.data ?? []) {
+      for (const asset of [product.image, ...(Array.isArray(product.gallery) ? product.gallery : [])]) {
+        if (!asset || typeof asset !== "object" || typeof asset.src !== "string") continue;
+        const id = asset.src.match(/^\/api\/public-media-assets\/([0-9a-f-]{36})$/i)?.[1];
+        if (id && ids.includes(id)) usage.set(id, (usage.get(id) ?? 0) + 1);
+      }
+    }
+    for (const page of pages.data ?? []) {
+      const content = JSON.stringify([page.draft_content, page.published_content]);
+      for (const id of ids) {
+        if (content.includes(`/api/public-media-assets/${id}`)) {
+          usage.set(id, (usage.get(id) ?? 0) + 1);
+        }
+      }
+    }
   }
   return NextResponse.json({ media: (data ?? []).map((item) => ({ ...item, usage_count: usage.get(item.id) ?? 0 })) });
 }
@@ -101,7 +125,12 @@ export async function POST(request: NextRequest) {
     storage_object_path: storageObjectPath,
     status: "published",
   }).select("*").single();
-  if (error) return NextResponse.json({ error: "La photo n’a pas pu être enregistrée dans la médiathèque." }, { status: 503 });
+  if (error) {
+    if (storageBucket && storageObjectPath) {
+      await adminClient.storage.from(storageBucket).remove([storageObjectPath]);
+    }
+    return NextResponse.json({ error: "La photo n’a pas pu être enregistrée dans la médiathèque. Le fichier téléversé a été retiré." }, { status: 503 });
+  }
   if (storageBucket && storageObjectPath) {
     const publicSrc = `/api/public-media-assets/${data.id}`;
     const { data: updated, error: updateError } = await adminClient
@@ -110,7 +139,13 @@ export async function POST(request: NextRequest) {
       .eq("id", data.id)
       .select("*")
       .single();
-    if (updateError) return NextResponse.json({ error: "Le fichier est téléversé mais son lien public n’a pas pu être enregistré." }, { status: 503 });
+    if (updateError) {
+      await Promise.all([
+        adminClient.from("media_assets").delete().eq("id", data.id),
+        adminClient.storage.from(storageBucket).remove([storageObjectPath]),
+      ]);
+      return NextResponse.json({ error: "Le lien public n’a pas pu être enregistré. Le téléversement a été annulé." }, { status: 503 });
+    }
     await adminClient.from("cms_audit_log").insert({ action: "create", entity_type: "media_asset", entity_id: data.id, details: { title } }).maybeSingle();
     return NextResponse.json({ media: updated }, { status: 201 });
   }

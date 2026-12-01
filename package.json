@@ -11,6 +11,7 @@
     "test:visual": "node scripts/audit-wysiwyg.cjs",
     "catalog:generate-migration": "node scripts/generate-catalog-migration.cjs",
     "catalog:generate-report": "node scripts/generate-catalog-report.cjs",
+    "collections:seed-covers": "node scripts/seed-collection-covers.cjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { catalogCategories } from "@/lib/catalog/categories";
-import { catalogProducts } from "@/lib/catalog/products";
 import type { CatalogProduct } from "@/lib/catalog/types";
+import { OwnerImageManager } from "@/components/admin/OwnerImageManager";
 
 type OwnerProductEditorProps = {
   product: CatalogProduct;
@@ -15,13 +15,6 @@ export function OwnerProductEditor({ product, onClose }: OwnerProductEditorProps
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-
-  const mediaChoices = useMemo(
-    () => catalogProducts
-      .map((item) => item.image)
-      .filter((image, index, all) => !image.isPlaceholder && all.findIndex((candidate) => candidate.src === image.src) === index),
-    [],
-  );
 
   function setField<K extends keyof CatalogProduct>(field: K, value: CatalogProduct[K]) {
     setDraft((current) => ({ ...current, [field]: value }));
@@ -68,17 +61,14 @@ export function OwnerProductEditor({ product, onClose }: OwnerProductEditorProps
             <option value="confirmed">Confirmé</option>
             <option value="unpriced">Sans tarif</option>
           </select></label>
-          <label>Photo principale<select value={draft.image.src} onChange={(event) => {
-            const selected = mediaChoices.find((image) => image.src === event.target.value);
-            setField("image", selected ? { ...selected, alt: `Photographie de ${draft.name}` } : draft.image);
-          }}>
-            <option value={draft.image.src}>{draft.image.isPlaceholder ? "Image actuelle temporaire" : "Image actuelle"}</option>
-            {mediaChoices.map((image) => <option key={image.src} value={image.src}>{image.src.split("/").pop()}</option>)}
-          </select></label>
-          <label>Texte alternatif<input maxLength={250} value={draft.image.alt} onChange={(event) => setField("image", { ...draft.image, alt: event.target.value })} /></label>
+          <OwnerImageManager
+            gallery={draft.gallery}
+            primaryImage={draft.image}
+            onGalleryChange={(gallery) => setField("gallery", gallery)}
+            onPrimaryChange={(image) => setField("image", image)}
+          />
           <label className="owner-product-editor-check"><input checked={draft.isActive} type="checkbox" onChange={(event) => setField("isActive", event.target.checked)} /> Produit visible</label>
         </div>
-        {draft.image.src && <img className="owner-product-editor-preview" alt={draft.image.alt} src={draft.image.src} />}
         {error && <p className="quote-error" role="alert">{error}</p>}
         {message && <p className="admin-message" role="status">{message}</p>}
         <div className="owner-product-editor-actions">
