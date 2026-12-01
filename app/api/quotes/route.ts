@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { sendQuoteNotifications } from "@/lib/email/quotes";
+import { honeypotIsEmpty } from "@/lib/quotes/validation";
 
 const eventTypes = new Set(["Mariage", "Anniversaire", "Baptême", "Fête privée", "Autre"]);
 
@@ -55,7 +56,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Le formulaire est invalide." }, { status: 400 });
   }
   const form = payload as Record<string, unknown>;
-  if (typeof form.website === "string" && form.website.trim()) {
+  if (!honeypotIsEmpty(form.website)) {
     return NextResponse.json({ error: "La demande n’a pas pu être acceptée." }, { status: 400 });
   }
   const email = typeof form.email === "string" ? form.email.trim().toLowerCase() : "";

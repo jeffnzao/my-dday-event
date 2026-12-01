@@ -59,6 +59,7 @@ export function QuotePage() {
   const [submission, setSubmission] = useState<SubmissionResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [websiteConfirmation, setWebsiteConfirmation] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
   const selectedCount = items.reduce((total, item) => total + item.quantity, 0);
 
@@ -96,8 +97,6 @@ export function QuotePage() {
     if (isSubmitting || !items.length) return;
     setIsSubmitting(true);
     setError(null);
-    const formData = new FormData(event.currentTarget);
-    const website = String(formData.get("website") ?? "");
     try {
       const response = await fetch("/api/quotes", {
         method: "POST",
@@ -115,7 +114,7 @@ export function QuotePage() {
           installation_requested: values.installationRequested,
           privacy_consent: true,
           comments: values.comments,
-          website,
+          website: websiteConfirmation,
           items: items.map((item) => {
             const product = products.find((candidate) => candidate.id === item.productId);
             return {
@@ -179,7 +178,17 @@ export function QuotePage() {
       </section>
 
       <form className="quote-form" onSubmit={submit} ref={formRef}>
-        <input aria-hidden="true" autoComplete="off" className="quote-honeypot" name="website" tabIndex={-1} />
+        <input
+          aria-hidden="true"
+          autoComplete="new-password"
+          className="quote-honeypot"
+          data-1p-ignore
+          data-lpignore="true"
+          name="website_confirmation"
+          onChange={(event) => setWebsiteConfirmation(event.target.value)}
+          tabIndex={-1}
+          value={websiteConfirmation}
+        />
         {error && <p className="quote-error" role="alert">{error}</p>}
         {storageError && <p className="quote-error" role="status">{storageError}</p>}
 
