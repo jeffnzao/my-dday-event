@@ -18,6 +18,7 @@ export default function Page() {
       <h2>Vos droits</h2>
       <p>Pour exercer vos droits d’accès, de rectification, d’effacement, d’opposition, de limitation ou de portabilité, contactez : [adresse de contact à compléter].</p>
       <p>La sélection du catalogue peut être conservée dans le stockage local de votre navigateur pour la retrouver lors de votre prochaine visite. Elle n’est pas transmise au serveur ni envoyée à MY DDAY EVENT par cette maquette. La suppression des données du navigateur efface également cette sélection.</p>
+      <p>Après fermeture d’une campagne ou activation de son bouton, une date est conservée localement dans votre navigateur afin de limiter sa réapparition. Aucun identifiant ni donnée personnelle n’est associé à cette préférence. Vous pouvez l’effacer en supprimant les données du site dans votre navigateur.</p>
     </LegalPage>
   );
 }

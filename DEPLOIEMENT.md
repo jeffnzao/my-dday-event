@@ -49,6 +49,14 @@ Les demandes et les produits sont en base après configuration. Les demandes cli
 2. Créer une clé API à portée minimale et renseigner `RESEND_API_KEY`, l’adresse expéditrice vérifiée dans `RESEND_FROM_EMAIL` et l’adresse de réception dans `DDAY_EVENT_OWNER_EMAIL`.
 3. Faire un envoi de test réel après déploiement. Le code envoie une notification à la propriétaire et une confirmation au client. La page affiche explicitement si les e-mails n’étaient pas configurés, ont échoué ou n’ont été délivrés que partiellement. Aucun e-mail n’est prétendu envoyé sans réponse positive du fournisseur.
 
+## Campagnes marketing
+
+La fonctionnalité nécessite la migration [`202612090001_marketing_campaigns.sql`](./supabase/migrations/202612090001_marketing_campaigns.sql), à appliquer seulement après sauvegarde, vérification des migrations précédentes et autorisation sur le projet Supabase concerné. Elle crée une table dédiée : les brouillons ne sont jamais accessibles publiquement, et la lecture publique est limitée aux campagnes publiées, activées et dans leur période. Les écritures passent par l’API serveur après vérification de la session et du rôle propriétaire.
+
+Dans **Espace propriétaire → Campagnes marketing**, enregistrer un brouillon, choisir éventuellement une image publiée de la médiathèque, puis utiliser **Aperçu** et **Publier**. Pour le format visuel, une image est obligatoire. L’activation est prise en compte à la publication; **Désactiver** retire immédiatement la campagne de la sélection publique. En cas de chevauchement, seule la priorité la plus élevée est affichée; l’identifiant départage les égalités. Une page ouverte vérifie les changements toutes les 60 secondes.
+
+Le délai initial est de 5 secondes et l’intervalle de 7 jours après fermeture ou clic. Une date de préférence est stockée localement dans le navigateur, sans identifiant et sans envoi au serveur; si le stockage est inaccessible, le popup n’est pas affiché. Avant activation en production, faire valider les mentions de confidentialité et l’éventuel besoin de consentement applicable à ce stockage. Tester les droits RLS et la sauvegarde/publication avec des comptes propriétaire et non propriétaire dans un environnement de test séparé.
+
 ## Déploiement
 
 1. Créer le projet d’hébergement sous le compte de la propriétaire et connecter le dépôt privé qu’elle contrôle. Choisir une version Node compatible avec Next.js 16.

@@ -9,6 +9,46 @@
   --font-sans: var(--sans);
 }
 
+.campaign-dialog { width: min(860px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); padding: 0; border: 0; background: var(--paper); color: var(--ink); overflow: auto; box-shadow: 0 22px 80px #171c153d; }
+.campaign-dialog::backdrop { background: #1d211bb3; }
+.campaign-close { position: absolute; z-index: 1; top: 12px; right: 12px; width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid #dedbd4; border-radius: 50%; background: var(--white); font-size: 25px; line-height: 1; cursor: pointer; }
+.campaign-close:focus-visible, .campaign-cta:focus-visible { outline: 3px solid var(--sage); outline-offset: 3px; }
+.campaign-presentation { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: var(--paper); }
+.campaign-presentation.campaign-compact { display: block; max-width: 560px; margin: auto; }
+.campaign-dialog:has(.campaign-compact) { max-width: 560px; }
+.campaign-image { min-height: 390px; position: relative; background: #e8e2d9; }
+.campaign-image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.campaign-copy { min-width: 0; align-self: center; padding: clamp(36px, 5vw, 64px); overflow-wrap: anywhere; }
+.campaign-subtitle { margin: 22px 0 0; color: #64705e; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+.campaign-copy h2 { margin: 17px 0; font-family: var(--serif); font-size: clamp(32px, 4vw, 48px); line-height: 1.05; font-weight: 400; }
+.campaign-description { color: #5d5b55; font-size: 14px; line-height: 1.8; white-space: pre-line; }
+.campaign-cta { min-height: 43px; margin-top: 21px; padding: 0 18px; display: inline-flex; align-items: center; gap: 20px; background: var(--ink); color: var(--white); font-size: 10px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; }
+.campaign-cta:hover { background: #4a5447; }
+.campaign-admin { max-width: 1000px; margin: auto; }
+.campaign-admin h2, .campaign-editor h3 { font-family: var(--serif); font-weight: 400; }
+.campaign-admin h2 { font-size: 34px; }
+.campaign-admin > header p { color: var(--muted); line-height: 1.6; }
+.campaign-admin-list, .campaign-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0; }
+.campaign-admin-list button, .campaign-upload button { padding: 10px 12px; border: 1px solid var(--line); background: var(--white); cursor: pointer; }
+.campaign-editor { display: grid; gap: 15px; padding: clamp(20px, 4vw, 40px); background: var(--white); }
+.campaign-editor label { display: grid; gap: 6px; font-size: 12px; font-weight: 600; }
+.campaign-editor .campaign-checkbox { display: flex; align-items: center; }
+.admin-page .campaign-checkbox input { width: auto; min-height: 0; }
+.campaign-editor textarea { width: 100%; padding: 11px 12px; border: 1px solid var(--line); font: inherit; resize: vertical; }
+.campaign-field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.campaign-upload { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
+.campaign-preview { margin-top: 24px; padding: 20px; background: #e8eae4; }
+.campaign-preview .campaign-presentation { max-width: 860px; margin: auto; }
+@media (max-width: 600px) {
+  .campaign-presentation { display: block; }
+  .campaign-image { min-height: 0; height: min(30dvh, 220px); }
+  .campaign-copy { padding: 30px 26px; }
+  .campaign-copy h2 { font-size: 32px; }
+  .campaign-subtitle { margin-top: 12px; }
+  .admin-tabs { overflow-x: auto; }
+  .admin-tabs button { flex: 0 0 auto; }
+}
+
 :root {
   --paper: #f8f6f1;
   --white: #fffefa;

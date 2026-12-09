@@ -46,7 +46,12 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
     return NextResponse.json({ error: "Suppression refusée : le média est encore utilisé.", references }, { status: 409 });
   }
   const { error } = await adminClient.from("media_assets").delete().eq("id", id);
-  if (error) return NextResponse.json({ error: "Le média n’a pas pu être retiré de la médiathèque." }, { status: 503 });
+  if (error) {
+    const referenced = error.code === "23503" || error.code === "23001";
+    return NextResponse.json({
+      error: referenced ? "Suppression refusée : le média est encore utilisé, notamment par une campagne." : "Le média n’a pas pu être retiré de la médiathèque.",
+    }, { status: referenced ? 409 : 503 });
+  }
   if (media.storage_bucket && media.storage_object_path) {
     const { error: storageError } = await adminClient.storage
       .from(media.storage_bucket)

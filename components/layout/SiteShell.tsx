@@ -4,6 +4,7 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { VisualEditorProvider } from "@/lib/visual-editor";
 import { OwnerVisualToolbar } from "@/components/admin/OwnerVisualToolbar";
+import { MarketingPopup } from "@/components/campaign/MarketingPopup";
 
 export function SiteShell({ children }: { children: ReactNode }) {
   return (
@@ -18,6 +19,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
       <Header />
       <main id="main-content">{children}</main>
       <Footer />
+      <MarketingPopup />
       <OwnerVisualToolbar />
       </CatalogSelectionProvider>
     </VisualEditorProvider>

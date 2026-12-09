@@ -9,6 +9,7 @@
     "test:catalog": "node scripts/audit-catalog.cjs",
     "test:security": "node scripts/audit-security.cjs",
     "test:visual": "node scripts/audit-wysiwyg.cjs",
+    "test:marketing": "node scripts/test-marketing.cjs",
     "test:quotes": "node scripts/test-quote-honeypot.cjs",
     "catalog:generate-migration": "node scripts/generate-catalog-migration.cjs",
     "catalog:generate-report": "node scripts/generate-catalog-report.cjs",

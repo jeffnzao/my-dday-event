@@ -10,6 +10,7 @@ import { homeContent } from "@/lib/data";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { OwnerPagesManager } from "@/components/admin/OwnerPagesManager";
 import { OwnerImageManager } from "@/components/admin/OwnerImageManager";
+import { OwnerCampaignsManager } from "@/components/admin/OwnerCampaignsManager";
 import { useVisualEditor } from "@/lib/visual-editor";
 
 type RequestItem = {
@@ -47,7 +48,7 @@ type QuoteRequest = {
 };
 
 type ProductDraft = CatalogProduct & { _new?: boolean };
-type Tab = "requests" | "catalog" | "content" | "pages";
+type Tab = "requests" | "catalog" | "content" | "pages" | "campaigns";
 type EmailConfiguration = {
   ready: boolean;
   apiKeyConfigured: boolean;
@@ -404,6 +405,7 @@ export function OwnerDashboard() {
         <button aria-selected={tab === "catalog"} onClick={() => setTab("catalog")} role="tab" type="button">Catalogue ({products.length})</button>
         <button aria-selected={tab === "content"} onClick={() => setTab("content")} role="tab" type="button">Page d’accueil</button>
         <button aria-selected={tab === "pages"} onClick={() => setTab("pages")} role="tab" type="button">Pages et sections</button>
+        <button aria-selected={tab === "campaigns"} onClick={() => setTab("campaigns")} role="tab" type="button">Campagnes marketing</button>
       </div>
       {message && <p className="admin-message" role="status">{message}</p>}
       {error && <p className="quote-error" role="alert">{error}</p>}
@@ -487,7 +489,7 @@ export function OwnerDashboard() {
             ))}
           </div>
         </div>
-      ) : tab === "pages" ? <OwnerPagesManager /> : (
+      ) : tab === "pages" ? <OwnerPagesManager /> : tab === "campaigns" ? <OwnerCampaignsManager /> : (
         <form className="admin-content-editor" onSubmit={saveHomeContent}>
           <span className="eyebrow">Contenu éditorial</span>
           <h2>Page d’accueil</h2>
