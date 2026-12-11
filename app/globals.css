@@ -653,8 +653,9 @@ h1 em, h2 em { font-weight: 400; }
 .admin-items small { display: block; margin-top: 4px; color: var(--muted); }
 .admin-empty { display: grid; place-items: center; color: var(--muted); font-size: 13px; }
 .admin-catalog { max-width: 1500px; margin: auto; }
-.admin-catalog-toolbar { display: flex; align-items: end; gap: 12px; }
+.admin-catalog-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
 .admin-catalog-toolbar label { min-width: 180px; flex: 1; }
+.admin-product-count { margin: 8px 0 14px; color: var(--muted); font-size: 11px; }
 .admin-help, .admin-footer-note { color: var(--muted); font-size: 11px; line-height: 1.7; }
 .admin-price-setting { margin: 18px 0; padding: 13px; display: flex; align-items: center; gap: 11px; border: 1px solid var(--line); color: #5e5952; font-size: 11px; line-height: 1.6; }
 .admin-content-editor { max-width: 1000px; margin: auto; padding: clamp(22px,5vw,45px); background: var(--white); }

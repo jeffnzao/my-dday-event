@@ -17,6 +17,7 @@ require.extensions[".ts"] = (module, filename) => {
 
 const root = path.join(__dirname, "..");
 const { catalogCategories } = require(path.join(root, "lib", "catalog", "categories.ts"));
+const { filterAdminProducts } = require(path.join(root, "lib", "catalog", "admin-filters.ts"));
 const { catalogProducts, catalogSettings, getDisplayPrice } = require(path.join(root, "lib", "catalog", "products.ts"));
 const { productFromDatabaseRow, productToDatabaseRow } = require(path.join(root, "lib", "catalog", "database.ts"));
 const reconciliationMigration = fs.readFileSync(
@@ -246,6 +247,27 @@ for (const product of catalogProducts) {
   assert.equal(publicProduct?.price, null, `Un tarif non confirmé ne doit jamais être exposé publiquement : ${product.id}`);
   assert.ok(publicProduct?.variants.every((variant) => variant.price === null));
 }
+
+const sampleActive = catalogProducts[0];
+const sampleInactive = { ...catalogProducts[1], isActive: false };
+const filterSamples = [sampleActive, sampleInactive];
+assert.deepEqual(filterAdminProducts(filterSamples, { search: "", category: "all", status: "all" }), filterSamples);
+assert.deepEqual(filterAdminProducts(filterSamples, { search: "", category: "all", status: "active" }), [sampleActive]);
+assert.deepEqual(filterAdminProducts(filterSamples, { search: "", category: "all", status: "inactive" }), [sampleInactive]);
+assert.deepEqual(
+  filterAdminProducts(filterSamples, {
+    search: sampleInactive.name.toLocaleLowerCase("fr"),
+    category: sampleInactive.category,
+    status: "inactive",
+  }),
+  [sampleInactive],
+);
+const dashboard = fs.readFileSync(path.join(root, "components", "admin", "OwnerDashboard.tsx"), "utf8");
+assert.match(dashboard, /Produits actifs/);
+assert.match(dashboard, /Produits inactifs/);
+assert.match(dashboard, /onClick=\{\(\) => startProduct\(product\)\}/);
+assert.match(dashboard, /onClick=\{\(\) => startProduct\(\)\}/);
+assert.match(dashboard, /filteredProducts\.length/);
 
 console.log(
   `Catalogue vérifié : ${catalogProducts.length} références, 133 tarifs confirmés, 4 tarifs masqués, ${reconciledSourceProducts.length} fiches avec photographie client, ${generatedProductImages.length} illustrations commerciales sans source associable, ${catalogCategories.length} catégories, ${totalVariants} variantes structurées, ${seasonalCompositions.reduce((total, product) => total + product.variants.length, 0)} variantes tarifées par saison et taille.`,

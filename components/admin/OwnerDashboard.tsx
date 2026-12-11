@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { ArrowRight, LockKeyhole, LogOut, Plus, RefreshCw, Save } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { catalogCategories } from "@/lib/catalog/categories";
+import { filterAdminProducts, type ProductStatusFilter } from "@/lib/catalog/admin-filters";
 import type { CatalogProduct, CatalogVariant } from "@/lib/catalog/types";
 import { homeContent } from "@/lib/data";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
@@ -103,6 +104,8 @@ export function OwnerDashboard() {
   const [draft, setDraft] = useState<ProductDraft | null>(null);
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const [productCategoryFilter, setProductCategoryFilter] = useState("all");
+  const [productStatusFilter, setProductStatusFilter] = useState<ProductStatusFilter>("all");
   const [requestQuery, setRequestQuery] = useState("");
   const [internalNotes, setInternalNotes] = useState("");
   const [loading, setLoading] = useState(true);
@@ -171,11 +174,12 @@ export function OwnerDashboard() {
   }, [selectedRequest]);
 
   const filteredProducts = useMemo(() => {
-    const searchTerm = search.trim().toLocaleLowerCase("fr");
-    return products.filter((product) =>
-      !searchTerm || `${product.name} ${product.category} ${product.description}`.toLocaleLowerCase("fr").includes(searchTerm),
-    );
-  }, [products, search]);
+    return filterAdminProducts(products, {
+      search,
+      category: productCategoryFilter,
+      status: productStatusFilter,
+    });
+  }, [productCategoryFilter, productStatusFilter, products, search]);
 
   function startProduct(product?: CatalogProduct) {
     const fresh: ProductDraft = product
@@ -472,6 +476,15 @@ export function OwnerDashboard() {
         <div className="admin-catalog">
           <div className="admin-catalog-toolbar">
             <label>Rechercher<input onChange={(event) => setSearch(event.target.value)} placeholder="Nom, description…" value={search} /></label>
+            <label>Catégorie<select onChange={(event) => setProductCategoryFilter(event.target.value)} value={productCategoryFilter}>
+              <option value="all">Toutes les catégories</option>
+              {catalogCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+            </select></label>
+            <label>Statut<select onChange={(event) => setProductStatusFilter(event.target.value as ProductStatusFilter)} value={productStatusFilter}>
+              <option value="all">Tous les produits</option>
+              <option value="active">Produits actifs</option>
+              <option value="inactive">Produits inactifs</option>
+            </select></label>
             <button className="button" disabled={saving} onClick={() => void seedCatalog()} type="button"><RefreshCw size={14} aria-hidden="true" /> Initialiser les références de base</button>
             <button className="button button-dark" onClick={() => startProduct()} type="button"><Plus size={15} aria-hidden="true" /> Ajouter un produit</button>
           </div>
@@ -480,13 +493,16 @@ export function OwnerDashboard() {
             Publier sur le site les prix des références marquées « Confirmé » et ayant un tarif affichable.
           </label>
           <p className="admin-help">L’initialisation ajoute les références de base sans écraser celles déjà modifiées. Les tarifs de la base restent privés jusqu’à confirmation et publication explicites.</p>
+          <p className="admin-product-count" role="status">
+            {filteredProducts.length} produit{filteredProducts.length > 1 ? "s" : ""} affiché{filteredProducts.length > 1 ? "s" : ""} sur {products.length}
+          </p>
           <div className="admin-product-list">
-            {filteredProducts.map((product) => (
+            {filteredProducts.length ? filteredProducts.map((product) => (
               <button className="admin-product-row" key={product.id} onClick={() => startProduct(product)} type="button">
                 <span><strong>{product.name}</strong><small>{catalogCategories.find((category) => category.id === product.category)?.shortName ?? product.category} · {product.isActive ? "Actif" : "Inactif"}</small></span>
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
-            ))}
+            )) : <p className="admin-empty">Aucun produit ne correspond à ces critères.</p>}
           </div>
         </div>
       ) : tab === "pages" ? <OwnerPagesManager /> : tab === "campaigns" ? <OwnerCampaignsManager /> : (
